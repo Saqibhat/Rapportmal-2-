@@ -1,0 +1,271 @@
+\chapter{PID-regulatoren (skrevet av...)}\label{kap:PID_regulering}
+
+I dette prosjektet studerte vi hvordan en PID-regulator fungerer ved å styre
+turtallet til en LEGO-motor (motor~A). PID-regulatoren beregner et pådrag
+$\{u_k\}$ basert på reguleringsavviket $\{e_k\} = \{r_k\} - \{y_k\}$, der
+$\{r_k\}$ er ønsket vinkelhastighet og $\{y_k\}$ er målt vinkelhastighet.
+Blokkskjemaet i figur~\ref{fig:pid_blokk} viser hvordan regulatoren består
+av tre parallelle bidrag: proporsjonaldelen (P), integraldelen (I) og
+derivatdelen (D). Matematisk er PID-regulatoren gitt som
+\begin{equation}\label{eq:pid}
+    u(t) = u_0 + \underbrace{K_p\, e(t)}_{\text{P}}
+         + \underbrace{\int_{0}^{t} K_i\, e(\tau)\, d\tau}_{\text{I}}
+         + \underbrace{\frac{d}{dt}\bigl(K_d\, e_f(t)\bigr)}_{\text{D}}
+\end{equation}
+hvor $u_0$ er et basispådrag, $K_p$, $K_i$ og $K_d$ er regulatorparametere,
+og $e_f(t)$ er det lavpassfiltrerte reguleringsavviket. Vi studerte P-,
+I- og D-delene hver for seg før vi kombinerte dem til en fullstendig
+PID-regulator.
+
+\begin{figure}[H]
+    \centering
+    \hspace*{0mm}\scalebox{0.5}{\includegraphics{pid_blokk}}
+    \caption{Blokkskjema over PID-regulatoren i ligning~\eqref{eq:pid}.}
+    \label{fig:pid_blokk}
+\end{figure}
+
+Prosessen vi regulerte er motorens vinkelhastighet $\{x_{2,k}\}$~[°/s], og
+denne ble beregnet ved å lavpassfiltrere vinkelposisjonen $\{x_{1,k}\}$ med
+tidskonstant $\tau_{\text{pos}}=0{,}2$~s og deretter derivere numerisk med
+bakoverderivasjon. Kodeutdraget under viser implementasjonen.
+
+\begin{lstlisting}[caption={Beregning av vinkelhastighet fra vinkelposisjon.}]
+tau_pos = 0.2;
+alfa_pos = 1 - exp(-Ts/tau_pos);
+x1_f(k) = (1 - alfa_pos)*x1_f(k-1) + alfa_pos*x1(k);
+x2(k)   = (x1_f(k) - x1_f(k-1))/Ts;
+y(k)    = x2(k);
+\end{lstlisting}
+
+Referansen $\{r_k\}$ ble valgt som en trappetrapp som hopper mellom $0$,
+$300$, $600$, $900$, $1200$ og $500$~°/s ved tidspunktene $0$, $2$, $6$,
+$10$, $14$ og $18$~sekund. Dette gav oss mulighet til å studere både store
+og små referanseendringer, samt stasjonær oppførsel når referansen holdes
+konstant.
+
+%=============================================================
+\section{Styring av motor med P-del}\label{sec:P_del}
+%=============================================================
+
+P-delen er det enkleste bidraget i PID-regulatoren. Pådraget er
+proporsjonalt med reguleringsavviket og beregnes som
+\begin{equation}\label{eq:P_del}
+    P_k = K_p \cdot e_k
+\end{equation}
+hvor $K_p$ er forsterkningsfaktoren og $e_k = r_k -y_k$ er reguleringsavviket I implementasjonen ble dette beregnet som:
+
+\begin{lstlisting}[caption={Implementering av P-bidraget.}]
+e(k)   = r(k) - y(k);
+P(k)   = Kp * e(k);
+\end{lstlisting}
+
+For å underske effekten av $K_p$ og hvordan den påvirker systemets respons, ble det gjennomført tre eksperimenter med henholdsvis
+$K_p=0.01$, $K_p=0.1$ og $K_p=0.15$, mens I- og D-delene ble satt
+lik null. Resultatene er vist i figur~\ref{fig:P_sammenlign}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{FigurerFraProsjektene/Prosjekt04_PID_Regulering/sammenligningavlesingP-del.pdf}
+    \caption{Sammenligning av P-regulatoren for $K_p=0{,}01$, $K_p=0{,}1$
+    og $K_p=0{,}15$. Øverste delfigur viser målt vinkelhastighet $\{y_k\}$
+    og referansen $\{r_k\}$, midtre delfigur viser reguleringsavviket
+    $\{e_k\}$, og nederste delfigur viser P-bidraget $\{P_k\}$.}
+    \label{fig:P_sammenlign}
+\end{figure}
+
+Figur~\ref{fig:P_sammenlign} viser at P-regulatoren reagerer umiddelbart
+ved referanseendringer. Dette skyldes at pådraget $\{P_k\}$ er direkte proporsjonalt med avviket $e_k$, som vil si at et sprang i referansen gir et tilsvarende sprang i pådraget.
+
+Videre ser vi at økende verdi av $K_p$ gir raskere respons i vinkelhastigheten $y_k$. Dette skyldes at en større $K_p$ gir høyere pådrag for samme avvik, noe som øker akselerasjonene til motoren. Dette kan også direkte forstås fra lingning \ref{eq:P_del}, som viser oss at dersom $K_p$ dobles, så dobles også pådraget for samme avvik, og dette fører til at systemet raskere nærmer seg referansen.
+
+For å kvantifisere denne effekten analyseres responsen ved $r_k = 900^\circ /s$ som leses fra øverste delfigur i \ref{fig:P_sammenlign}ved ca. $t\approx 12.3$s. For $K_p = 0.01$ \textit{(blå kurve)} måles $y_k \approx 95^\circ/s$. Dette gir et reguleringsavvik på $e_k \approx 801^\circ/s$, som vist i midterste delfigur. Disse verdiene er konsistete med
+\begin{equation}
+    e_k = r_k - y_k = 900 - 95 =805
+\end{equation}
+Dette tilsvarer et avvik på omtrent $89\%$, som viser at et lavt $K_p$ gir et svakt pådrag og dermed dårlig regulerinvsevne. 
+
+For å sammenligne, måles vinkelhastigheten for $K_p = 0.15$ \textit{(grønn kurve)} til $y_k \approx 503^\circ/s$ ved samme tidspuntk for $t$. Det tilsvarende reguleringsavviket er $e_k \approx 397^\circ/s$. Sammenhengen
+\begin{equation}
+    e_k = r_k - yk = 900 - 503 = 397
+\end{equation}
+bekrefter konsistens mellom figurene og gir et relativt avvik på omtrent 44%
+
+men motoren klarer likevel ikke å nå
+referansen fullstendig. Dette skyldes at P-delen kun reagerer på det
+\emph{nåværende} avviket: når motoren nærmer seg referansen blir avviket
+lite, og dermed også pådraget. Det gjenstår derfor alltid et stasjonært
+avvik $\{e_k\}\neq 0$, selv etter lang tid. Sammenlignet med en
+cruisekontroller tilsvarer P-delen en sjåfør som kun trykker på
+gasspedalen i forhold til hvor langt unna han er fartsgrensen --- jo
+nærmere han er, jo mindre trykker han, og han når aldri helt frem. Vi
+valgte $K_p=0{,}15$ som utgangspunkt for det videre arbeidet siden dette
+gav den raskeste responsen uten tydelig oscillering.
+
+%=============================================================
+\section{Styring av motor med I-del}\label{sec:I_del}
+%=============================================================
+
+I-delen integrerer reguleringsavviket over tid. Diskretisert ved
+trapesintegrasjon beregnes I-bidraget som
+\begin{equation}\label{eq:I_del}
+    I_k = I_{k-1} + K_i \cdot T_s \cdot \tfrac{1}{2}\bigl(e_{k-1} + e_k\bigr)
+\end{equation}
+hvor $K_i$ er integralforsterkingen og $T_s = t_k - t_{k-1}$ er tidsskrittet.
+I koden implementerte vi dette som
+
+\begin{lstlisting}[caption={Implementering av I-bidraget med anti-windup.}]
+I(k) = I(k-1) + Ki * Ts * (0.5*e(k-1) + 0.5*e(k));
+
+if I(k) > I_max
+    I(k) = I_max;
+elseif I(k) < I_min
+    I(k) = I_min;
+end
+
+u_A(k) = I(k);
+\end{lstlisting}
+
+Før vi implementerte integratorbegrensningen kjørte vi en test uten slik
+begrensning for å se hva som skjer i praksis. Resultatet er vist i
+figur~\ref{fig:I_utenAntiWindup}, og vi ser at integratoren akkumulerer
+svært store verdier ved langvarige avvik, slik at systemet bruker lang
+tid på å stabilisere seg etter at referansen er nådd.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{P04_I_del_Ki01_utenAntiWindup}
+    \caption{I-regulatoren med $K_i=0{,}1$ uten integratorbegrensning.
+    Integratoren akkumulerer for store verdier ved langvarige avvik.}
+    \label{fig:I_utenAntiWindup}
+\end{figure}
+
+For å unngå dette innførte vi integratorbegrensning (\emph{anti-windup})
+som begrenser I-bidraget til intervallet $[I_{\min}, I_{\max}]=[-100, 100]$,
+som vist i kodeutdraget over. Med anti-windup på plass kjørte vi så tre
+eksperimenter med henholdsvis $K_i=0{,}1$, $K_i=0{,}2$ og $K_i=0{,}5$ for
+å studere effekten av integralforsterkingen. Resultatene er vist i
+figur~\ref{fig:I_sammenlign}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{P04_Sammenligning_I}
+    \caption{Sammenligning av I-regulatoren for $K_i=0{,}1$, $K_i=0{,}2$
+    og $K_i=0{,}5$. Øverste delfigur viser målt vinkelhastighet og
+    referanse, midtre delfigur viser reguleringsavviket, og nederste
+    delfigur viser I-bidraget $\{I_k\}$.}
+    \label{fig:I_sammenlign}
+\end{figure}
+
+Figur~\ref{fig:I_sammenlign} viser at I-delen, i motsetning til P-delen,
+klarer å fjerne det stasjonære avviket. Dette skjer fordi integralet
+akkumulerer avviket over tid --- selv et lite gjenværende avvik vil over
+tid gi et stadig større I-bidrag som presser motoren mot referansen. Jo
+større $K_i$, jo raskere fjernes avviket, men for stor $K_i$ kan føre til
+oscillering. Sammenlignet med cruisekontrolleren tilsvarer I-delen en
+sjåfør som husker hvor lenge han har ligget under fartsgrensen og gradvis
+øker gasspådraget til han faktisk treffer fartsgrensen, selv i motvind.
+Vi valgte $K_i=0{,}1$ som utgangspunkt for PID-regulatoren siden denne
+verdien gav en god balanse mellom hastighet og stabilitet.
+
+%=============================================================
+\section{Styring av motor med D-del}\label{sec:D_del}
+%=============================================================
+
+D-delen deriverer det lavpassfiltrerte reguleringsavviket $\{e_{f,k}\}$.
+Filtreringen er nødvendig fordi rå derivasjon forsterker støy kraftig,
+slik vi studerte i kapittel~\ref{kap:derivasjon}. D-bidraget beregnes som
+\begin{equation}\label{eq:D_del}
+    D_k = K_d \cdot \frac{e_{f,k} - e_{f,k-1}}{T_s},
+    \qquad
+    e_{f,k} = (1-\alpha_e)\,e_{f,k-1} + \alpha_e\,e_k,
+    \qquad
+    \alpha_e = 1 - e^{-T_s/\tau_e}
+\end{equation}
+I koden implementerte vi dette som
+
+\begin{lstlisting}[caption={Implementering av D-bidraget med lavpassfiltrering
+av reguleringsavviket.}]
+alfa_e = 1 - exp(-Ts/tau_e);
+e_f(k) = (1 - alfa_e)*e_f(k-1) + alfa_e*e(k);
+D(k)   = Kd * (e_f(k) - e_f(k-1)) / Ts;
+u_A(k) = D(k);
+\end{lstlisting}
+
+For å studere effektene av $K_d$ og $\tau_e$ kjørte vi tre eksperimenter
+med henholdsvis $K_d=0{,}01$/$\tau_e=0{,}1$~s, $K_d=0{,}05$/$\tau_e=0{,}1$~s
+og $K_d=0{,}05$/$\tau_e=0{,}3$~s. Resultatene er sammenlignet i
+figur~\ref{fig:D_sammenlign}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{P04_D_del_sammenlign}
+    \caption{Sammenligning av D-regulatoren for tre kombinasjoner av $K_d$
+    og $\tau_e$. Øverste delfigur viser målt vinkelhastighet $\{y_k\}$ og
+    referansen $\{r_k\}$, midtre delfigur viser reguleringsavviket med
+    filtrert avvik $\{e_{f,k}\}$, og nederste delfigur viser
+    D-bidraget $\{D_k\}$.}
+    \label{fig:D_sammenlign}
+\end{figure}
+
+Av figur~\ref{fig:D_sammenlign} ser vi de prinsipielle egenskapene til
+D-delen. Motoren roterer kun ved referanseendringer --- D-bidraget er
+proporsjonalt med \emph{endringen} i avviket, ikke avvikets størrelse,
+og det stasjonære avviket fjernes derfor ikke. Større $K_d$ gir større
+pådrag ved referanseendringer, men øker også risikoen for oscillering.
+Større $\tau_e$ glatter avviket mer og gir et roligere D-bidrag, men
+gjør at regulatoren reagerer tregere. Sammenlignet med cruisekontrolleren
+tilsvarer D-delen en forutseende sjåfør som øker gasspådraget idet han
+ser at han er i ferd med å kjøre opp en bakke --- han reagerer på
+\emph{endringen} i situasjonen, ikke situasjonen selv.
+
+%=============================================================
+\section{Styring av motor med PID-regulator}\label{sec:PID}
+%=============================================================
+
+Ved å kombinere P-, I- og D-delene får vi en fullstendig PID-regulator
+der totalpådraget er gitt i ligning~\eqref{eq:pid}. Vi brukte
+prøve- og feilemetoden for å finne regulatorparametrene, og implementerte
+PID-regulatoren ved hjelp av funksjonen \verb|MinPID| fra
+\verb|MineFunksjoner|-mappen. Funksjonen tar inn forrige integralverdi
+$I(k-1)$, forrige filtrerte avvik $e_f(k-1)$, de to siste avviksverdiene
+og en parametervektor, og returnerer P-, I- og D-bidragene. Kallet gjøres
+som vist under.
+
+\begin{lstlisting}[caption={Bruk av \texttt{MinPID}-funksjonen i 
+\texttt{P04\_PID.m}.}]
+para = [Kp, Ki, Kd, I_max, I_min, Ts, tau_e];
+[P(k), I(k), D(k), e_f(k)] = MinPID(I(k-1), e_f(k-1), e(k-1:k), para);
+u_A(k) = u0 + P(k) + I(k) + D(k);
+\end{lstlisting}
+
+Under innstillingen observerte vi at støy i målingene gjorde D-bidraget
+mer forstyrrende enn nyttig, og vi valgte derfor $K_d=0$. De endelige
+parameterne ble
+\begin{equation}\label{eq:PID_param}
+    K_p = 0{,}15, \qquad K_i = 0{,}15, \qquad K_d = 0, \qquad \tau_e = 0{,}3~\text{s}
+\end{equation}
+Resultatet av den endelige innstillingen er vist i figur~\ref{fig:PID_figur}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{P04_PID_figur}
+    \caption{Resultat med PID-regulator med $K_p=0{,}15$, $K_i=0{,}15$,
+    $K_d=0$ og $\tau_e=0{,}3$~s. Øverste delfigur viser målt
+    vinkelhastighet $\{y_k\}$ og referansen $\{r_k\}$, midtre delfigur
+    viser reguleringsavviket, og nederste delfigur viser bidragene P, I
+    og D samt totalpådraget $\{u_k\}$.}
+    \label{fig:PID_figur}
+\end{figure}
+
+Av figur~\ref{fig:PID_figur} ser vi at kombinasjonen av P- og I-delene gir
+en regulator som både reagerer raskt på referanseendringer (P-delen) og
+fjerner det stasjonære avviket over tid (I-delen). I-bidraget bygger seg
+gradvis opp etter hvert referanseskifte og presser motoren mot referansen,
+mens P-bidraget sørger for den raske innledende responsen. Etter
+ca.~$20$~sekunder, der referansen holdes konstant på $500$~°/s, konvergerer
+avviket $\{e_k\}$ mot null, noe som bekrefter at I-delen fungerer som
+tiltenkt selv med friksjon $\{v_k\}$ som forstyrrelse. Moralen i historien
+er at de tre regulatorbidragene utfyller hverandre: P reagerer på
+\emph{størrelsen} på avviket, I reagerer på \emph{varigheten} av avviket,
+og D reagerer på \emph{endringen} i avviket --- men hvor nyttig D-delen
+er i praksis avhenger sterkt av hvor mye støy som er i målesignalet.

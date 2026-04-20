@@ -1,0 +1,223 @@
+\chapter{Manuell kjøring av Lego-robot (skrevet av Massil, Alia, Saqib og Altin)}\label{kap:manuell_kjoring}
+
+\section{Introduksjon}
+
+I dette prosjektet kjørte vi LEGO-roboten manuelt med styrestikken rundt banen vist i
+figur~\ref{fig:manuell_auto}. Målet er å holde lyssensormålingen $\{y_k\}$ så nær
+referanseverdien $\{r_k\}$ som mulig, der referansen er den første lysverdien som måles
+ved kjøringsstart. Lyssensoren måler reflektert lys der hvitt gir høy verdi og svart gir
+lav verdi, og referansen tilsvarer dermed den gråskalaverdien vi ønsker å følge rundt banen.
+I tillegg brukte vi gyrosensoren til å måle den akkumulerte vinkelen til roboten underveis,
+noe som gir informasjon om når roboten er i svingene. Kjøringen ble automatisk avbrutt
+dersom lyssensoren målte en verdi over 70 — noe som tilsvarer hvitt — for å unngå at
+roboten kjørte utenfor banen.
+
+  \begin{figure}[H]
+    \centering
+    \hspace*{-20mm}\scalebox{0.65}{\includegraphics{joystick2.pdf}}
+    \caption{Prinsippskisse for manuell kjøring av LEGO-robot med uthenting av data
+      for beregning av kvalitetsmål for kjøringen. I dette prosjektet ble kun manuell
+      kjøring gjennomført.}
+    \label{fig:manuell_auto}
+  \end{figure}
+
+\section{Kode for styring av robot}
+
+Roboten ble styrt manuelt via styrestikken. Lyssensormålingen $\{y_k\}$, referansen
+$\{r_k\}$ og reguleringsavviket $\{e_k\}$ ble beregnet fortløpende under kjøringen som
+vist i kode~\ref{kode:avvik}.
+
+\begin{lstlisting}[caption={Kode for å lagre lysmåling $\{y_k\}$, lage referanse
+$\{r_k\}$ og beregne reguleringsavvik $\{e_k\}$.}, label={kode:avvik}]
+y(k) = Lys(k)
+r(k) = Lys(1)
+e(k) = r(k) - y(k)
+\end{lstlisting}
+
+Referansen $r_k$ er konstant gjennom hele kjøringen og settes lik første lysmåling
+$y_1$, som tilsvarer gråskalaverdien der roboten starter. Avviket $e_k = r_k - y_k$
+angir dermed hvor mye lyssensoren avviker fra ønsket posisjon på banen.
+
+\section{Kvalitetsmål}
+
+For å sammenligne kjørekvaliteten innad i gruppen beregnet vi følgende kvalitetsmål
+som definert i prosjektbeskrivelsen.
+
+\textit{Mean Absolute Error} (MAE) ble beregnet rekursivt som funksjon av nåværende
+indeks $k$, jf.\ ligning~(9.2) i prosjektbeskrivelsen:
+\begin{equation}
+    \text{MAE}_k = \frac{1}{k} \sum_{i=1}^{k} |e_i| = \frac{1}{k} \sum_{i=1}^{k} |r_i - y_i|
+    \label{eq:mae}
+\end{equation}
+MAE er det gjennomsnittlige avviket mellom måling og referanse, og er omtalt i
+kompendiet kapittel~2.6.2 (ligning~2.15) som et mål på variasjon i et datasett.
+
+\textit{Integral of Absolute Error} (IAE) ble beregnet fortløpende ved hjelp av
+trapesintegrasjon, jf.\ ligning~(9.3) i prosjektbeskrivelsen:
+\begin{equation}
+    \text{IAE} = \int_0^t |e(\tau)|\,d\tau
+    \label{eq:iae}
+\end{equation}
+Trapesintegrasjon for numerisk integrasjon er beskrevet i kompendiet kapittel~7, og er
+implementert via funksjonen \texttt{TrapesIntegrasjon.m}. Det er viktig å merke seg
+at $\{\text{IAE}_k\}$ alltid er monotont økende siden absoluttverdier akkumuleres
+kontinuerlig. $\{\text{MAE}_k\}$ kan derimot både øke og synke fordi det er et
+løpende gjennomsnitt — dersom avviket i en periode er mindre enn gjennomsnittet
+hittil, synker $\text{MAE}_k$.
+
+\textit{Total Variation} (TV) ble beregnet rekursivt for begge motorene A og B,
+jf.\ ligningene~(9.8) og~(9.9) i prosjektbeskrivelsen:
+\begin{align}
+    \text{TV}_{A,k} &= \sum_{i=1}^{k} |u_{A,i} - u_{A,i-1}| \label{eq:tva} \\
+    \text{TV}_{B,k} &= \sum_{i=1}^{k} |u_{B,i} - u_{B,i-1}| \label{eq:tvb}
+\end{align}
+TV kvantifiserer pådragsbruken og sier noe om hvor hissig styringen er. Som diskutert
+i prosjektbeskrivelsen (figur~9.5) er det en avveining mellom lavt avvik (lav IAE) og
+rolig styring (lav TV): for å oppnå lite avvik må man reagere raskt med store
+pådragsendringer, noe som øker TV.
+
+Etter kjøringen ble middelverdi og standardavvik av lysmålingene $\{y_k\}$ beregnet
+som beskrevet i kompendiet kapittel~2.6.1 og~2.6.2:
+\begin{align}
+    \bar{y}_k &= \frac{1}{k}\sum_{i=1}^{k} y_i \label{eq:mean} \\
+    \sigma_k  &= \sqrt{\frac{1}{k-1}\sum_{i=1}^{k}(y_i - \bar{y}_k)^2} \label{eq:std}
+\end{align}
+Standardavviket $\sigma$ sier noe om spredningen i lysmålingene og er dermed et
+indirekte mål på hvor stabilt roboten fulgte referanseverdien gjennom banen.
+
+Kostfunksjonen $J$ ble beregnet som definert i ligning~(9.12) i prosjektbeskrivelsen:
+\begin{equation}
+    J = Q\sum_{k=1}^{N} e_k^2
+      + R\sum_{k=2}^{N}\Delta u_{A,k}^2
+      + R\sum_{k=2}^{N}\Delta u_{B,k}^2
+    \label{eq:kostfunksjon}
+\end{equation}
+der $\{\Delta u_{A,k}\}$ og $\{\Delta u_{B,k}\}$ er endringen i motorpådragene fra
+tidsskritt til tidsskritt. Vi valgte $Q = 1$ og $R = 0.01$, noe som gir ti ganger
+så stor vekting på avviket $\{e_k\}$ sammenlignet med pådragsendringene. Denne
+vektingen prioriterer nøyaktighet i å følge referansen fremfor rolig styring.
+
+\section{Resultat}
+
+Figur~\ref{fig:stud4} viser et representativt eksempel på tidsseriene fra en manuell
+kjøring, her for Saqib. Figuren inkluderer gyromålinger, lysmålinger med referanse,
+reguleringsavvik, motorpådrag, IAE, TV, MAE og samplingstid.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{Kjoring_stud4.pdf}
+    \caption{Alle tidsserier fra manuell kjøring for Saqib. Øverst til venstre vises
+    gyrosensorens akkumulerte vinkel, som stiger fra $0^\circ$ til ca.\ $190^\circ$
+    over kjøretiden på ca.\ 11~s — tilsvarende én runde rundt banen. De største
+    vinkelendringene skjer rundt $t = 4$~s og $t = 8$~s, noe som tilsvarer svingene
+    på banen. Disse periodene sammenfaller med økt aktivitet i pådragssignalene
+    $\{u_{A,k}\}$ og $\{u_{B,k}\}$ og størst reguleringsavvik $\{e_k\}$. Siste
+    avleste verdi er markert med svart prikk i IAE-, TV- og MAE-grafene, og er
+    tatt med i tabell~\ref{tab:manuell_kjoring}.}
+    \label{fig:stud4}
+\end{figure}
+
+Fra figur~\ref{fig:stud4} ser vi tydelig at svingene er de mest krevende delene av
+banen. Gyrosensoren registrerer raske vinkelendringer nettopp i de periodene der
+reguleringsavviket $\{e_k\}$ er størst og pådragene endres mest. Dette er forventet
+siden en sving krever raske korreksjonsbevegelser med styrestikken for å holde
+lyssensoren over den grå kanten. IAE øker monotont gjennom hele kjøringen, mens
+MAE stabiliserer seg etter en innkjøringsperiode — dette er konsistent med
+forklaringen i avsnitt~\ref{eq:iae}: IAE akkumulerer absoluttverdier kontinuerlig,
+mens MAE er et løpende gjennomsnitt som stabiliseres når de gjennomsnittlige
+avvikene blir konstante.
+
+\begin{table}[H]
+    \centering
+    \renewcommand{\arraystretch}{1.2}
+    \caption{Sluttresultater fra manuell kjøring for alle gruppemedlemmer.
+    Beste verdi i hver rad er markert med fet skrift og stjerne (*).}
+    \begin{tabular}{|l|c|c|c|c|}
+    \hline
+                                    & \textbf{Massil} & \textbf{Altin} & \textbf{Alia} & \textbf{Saqib} \\\hline\hline
+    Referanse $r_k$                 & 16              & 34             & 23            & 22             \\\hline
+    Middelverdi $\bar{y}$           & 14.69           & 33.96          & 24.02         & 22.90          \\\hline
+    Standardavvik $\sigma$          & \textbf{3.37*}  & 11.70          & 5.01          & 5.60           \\\hline
+    {\it IAE}                       & \textbf{39.63*} & 78.41          & 45.22         & 44.75          \\\hline
+    {\it MAE}                       & \textbf{2.82*}  & 8.37           & 4.23          & 4.12           \\\hline
+    {\it TV}$_A$                    & 214.98          & 350.19         & \textbf{174.53*} & 429.13      \\\hline
+    {\it TV}$_B$                    & 254.35          & 316.48         & \textbf{179.73*} & 338.06      \\\hline
+    Gj. snitt $T_s$ [s]             & 0.0718          & 0.0768         & 0.0702        & \textbf{0.0611*}  \\\hline
+    Antall målinger $N$             & 195             & 122            & 152           & 166            \\\hline
+    $J$ ($Q=1$, $R=0.01$)           & \textbf{2440.90*} & 15468.78     & 3821.53       & 5069.03        \\\hline
+    \end{tabular}
+    \label{tab:manuell_kjoring}
+\end{table}
+
+Figur~\ref{fig:sammenligning} viser reguleringsavvikene $\{e_k\}$ for alle fire
+gruppemedlemmer i samme figur, noe som gir en direkte visuell sammenligning av
+kjørekvaliteten.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{Figur_Sammenligning_avvikfinal.pdf}
+    \caption{Sammenligning av reguleringsavviket $\{e_k\}$ for alle fire
+    gruppemedlemmer som funksjon av kjøretiden. Massil (blå) har det minste og mest
+    stabile avviket gjennom hele kjøringen. Altin (rød) har det største avviket,
+    spesielt tidlig i kjøringen. Alia (grønn) og Saqib (svart) har lignende
+    variasjonsmønster med moderate avvik.}
+    \label{fig:sammenligning}
+\end{figure}
+
+Fra figur~\ref{fig:sammenligning} ser vi at alle fire kjøringene viser størst avvik
+i de delene av banen som tilsvarer svingene, noe som samsvarer med gyromålingene i
+figur~\ref{fig:stud4}. Massil skiller seg tydelig ut med et konsekvent lavt avvik
+gjennom hele kjøringen — mellom $-5$ og $+5$ — mens Altin har et negativt avvik ned
+mot $-33$ tidlig i kjøringen. Dette store negative avviket indikerer at lyssensoren
+til Altin beveget seg langt inn mot den mørke siden av banen, noe som tyder på at
+roboten kjørte for langt inn i svingen.
+
+Figur~\ref{fig:histogram} viser fordelingen av lysmålingene $\{y_k\}$ for hvert
+gruppemedlem med middelverdi og standardavvik inntegnet.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{Rapport/figurer/Figur_HistogramFINAL.pdf}
+    \caption{Fordeling av lysmålingene $\{y_k\}$ for hvert gruppemedlem, jf.\ figur~9.8
+    i prosjektbeskrivelsen. X-aksen viser lysverdiene og y-aksen tilsvarer antall
+    målinger av hver verdi. Rød loddrett linje viser middelverdi $\bar{y}$ og grønn
+    vannrett linje viser standardavviket $\sigma$ rundt middelverdien. En smal fordeling
+    indikerer stabil kjøring nær referanseverdien.}
+    \label{fig:histogram}
+\end{figure}
+
+Fra histogrammene i figur~\ref{fig:histogram} ser vi at Massil har den klart
+smaleste fordelingen med $\sigma = 3.37$. Som beskrevet i kompendiet kapittel~2.6.2
+sier standardavviket noe om spredningen i dataene, og et lavt $\sigma$ betyr at
+lysmålingene varierte lite rundt middelverdien gjennom kjøringen. Altin har den
+bredeste fordelingen med $\sigma = 11.70$, noe som tilsvarer en mye mer vinglete
+kjøring. Alia og Saqib har begge moderate standardavvik på henholdsvis $5.01$
+og $5.60$.
+
+\section{Diskusjon og konklusjon}
+
+Tabellen viser at ingen enkelt person er best på alle kvalitetsmål — dette illustrerer
+avveiningen mellom avvik og pådragsbruk som er diskutert i prosjektbeskrivelsen
+(figur~9.5). Alia har lavest TV ($174.53$ og $179.73$), som betyr at hun styrte
+mest rolig, men dette resulterte i høyere IAE ($45.22$) siden rolig styring gir
+større avvik i svingene. Massil på den andre siden oppnådde lavest IAE og MAE,
+men med høyere TV enn Alia. Dette demonstrerer at det ikke alltid er mulig å
+minimere både avvik og pådragsbruk samtidig.
+
+En mulig forklaring på Massils gode resultat er at han startet på den mørkeste
+delen av banen (referanse $r_k = 16$, nær svart), noe som ga god margin mot
+den hvite kanten siden banen automatisk stoppet ved lysverdier over 70. Dette
+kan ha gjort det enklere å unngå store negative avvik.
+
+Altin hadde klart dårligst resultat med IAE på $78.41$ og kostfunksjon $J =
+15468.78$. Ut fra figur~\ref{fig:sammenligning} ser vi at det største avviket
+oppstod tidlig i kjøringen, noe som tyder på at innstartsfasen var krevende.
+Den høye samplingstiden på gjennomsnitt $T_s = 0.0768$~s (mot Saqibs $0.0611$~s)
+kan også ha bidratt til dårligere respons siden en lengre samplingstid gir
+sjeldnere oppdatering av pådragssignalene.
+
+Basert på en helhetsvurdering av alle kvalitetsmålene, spesielt IAE, MAE og
+kostfunksjon $J$, mener vi at \textbf{Massil} er vinneren av den manuelle
+kjøringen. Han oppnådde best resultat på de viktigste målene for
+reguleringsavvik, og standardavviket $\sigma = 3.37$ er klart lavest, noe
+som bekrefter en konsistent og stabil kjøring gjennom hele banen.

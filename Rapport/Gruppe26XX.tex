@@ -1,0 +1,288 @@
+\documentclass[11pt,a4]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[norsk]{babel}
+%\renewcommand{\rmdefault}{cmss}    %forandrer font til times roman
+\usepackage{verbatim,amsmath,amssymb}
+\usepackage{enumerate}
+\usepackage{fancyhdr,fancyvrb}
+\usepackage{graphicx,color,boxedminipage}
+\usepackage{ragged2e,colortbl,appendix}
+\usepackage{here,hyperref,multirow,pdfpages}
+\usepackage[font=small,labelfont=bf]{caption}
+
+\usepackage{xcolor}
+
+% viser til figurer ligger 
+\usepackage[../FigurerFraProsjektene/DiverseFigurer/, 
+../FigurerFraProsjektene/MineFunksjoner/,
+../FigurerFraProsjektene/Prosjekt01_NumeriskIntegrasjon/,
+../FigurerFraProsjektene/Prosjekt02_Filtrering/,
+../FigurerFraProsjektene/Prosjekt03_Derivasjon/,
+../FigurerFraProsjektene/Prosjekt04_PID_Regulering/,
+../FigurerFraProsjektene/Prosjekt05_ManuellKjoring/,
+../FigurerFraProsjektene/Prosjekt06_Navn/,
+]{figurepath} 
+
+% Her utvider du med nye mapper
+
+
+% inkludering av kode 
+\usepackage{listings}
+\usepackage[framed,numbered,autolinebreaks,useliterate]{mcode}
+
+% for å kunne skrive norske kommentarer i Matlab
+\lstset{inputencoding=ansinew,
+  literate=  {ø}{{\o}}1%
+           {æ}{{\ae}}1%
+           {å}{{\aa}}1%
+           {Ø}{{\O}}1%
+           {Æ}{{\AE}}1%
+           {Å}{{\AA}}1%
+}
+
+
+\definecolor{darkgreen}{rgb}{0.0, 0.6, 0.0}
+\definecolor{darkred}{rgb}{0.6, 0.0, 0.0}
+\definecolor{gray}{rgb}{0.6, 0.6, 0.6}
+\definecolor{mygreen}{RGB}{28,172,0} % color values Red, Green, Blue
+\definecolor{mylilas}{RGB}{170,55,241}
+
+\usepackage[
+    a4paper,
+    left=35mm,
+    right=30mm,
+    top=40mm,
+    bottom=35mm
+    ]{geometry}
+    
+% kan definere bredere tekstbredde og -høyde 
+%\textwidth140mm
+%\textheight200mm
+\parindent0mm  % ingen innrykk ved begynnelsen av avsnitt
+
+
+\begin{document}
+\setlength{\parskip}{0.5cm}   % denne lager 5mm avstand ved avsnitt
+\selectlanguage{norsk}
+
+\renewcommand{\lstlistingname}{Kode}% Endrer navn fra Listing -> Kode
+
+
+\justifying
+\setlength{\parindent}{0em}
+
+
+% forsidetabell
+\begin{table}[hb]
+	\centering
+              \begin{tabular}{|l|lll|}\hline
+                \multicolumn{4}{|l|}{\hspace*{130mm}}\\
+                \multicolumn{4}{|l|}{ELE130 Anvendt matematikk og
+                fysikk i robotprogrammering}\\[-7mm]
+              \multicolumn{4}{|r|}{\scalebox{0.4}{\includegraphics{uis_nor_black}}}\\[15mm]
+                \multicolumn{4}{|c|}{\Huge \bf PROSJEKT - VÅREN 2026 }\\[5mm]\hline
+                & & &  \\[-3mm]
+                Prosjekt- & \multicolumn{3}{|l|}{LEGO Mindstorms og MATLAB/Python} \\
+                oppgaven & \multicolumn{3}{|l|}{i skjønn forening}\\[2mm]\hline
+                \multicolumn{4}{c}{}\\[5mm]\hline
+                & & &  \\[-3mm]
+                Gruppenummer & \multicolumn{3}{|l|}{\color{red}{26XX}} \\[2mm]\hline
+                & & &\\[-3mm]
+                Gruppens  & Navn &  Studentnummer & Bilde\\
+                medlemmer  &   &   &  \\[2mm]
+                & Per Olsen & 6378983 & \scalebox{0.7}{\includegraphics{smiley}}\\[6mm]
+                & Pål Nilsen & 6378984 & \scalebox{0.7}{\includegraphics{smiley}}\\[6mm]
+                & Eva Johnsen & 6378985 & \scalebox{0.7}{\includegraphics{smiley}}\\[6mm]
+                & Anne Andersen & 6378986 & \scalebox{0.7}{\includegraphics{smiley}}\\\hline
+              \end{tabular}
+\end{table}
+ 
+
+% ingen sidetall på forsiden
+\thispagestyle{empty}
+
+\newpage
+
+% romerske tall før kap.1
+\pagenumbering{roman} 
+  
+% Innholdsfortegnelse
+% Første linje legger selve innholdsfortegnelsen inn i
+% innholdsfortegnelsen. Dette må gjøres manuelt på de kapitlene
+% uten nummer
+\markboth{Innhold}{Innhold}
+\addcontentsline{toc}{chapter}{\protect\numberline{}Innhold} 
+\tableofcontents
+
+\newpage
+
+
+\input{sammendrag.tex}
+
+% Siden sammendraget er uten kapittelnummer, legges dette manuelt inn
+% i innholdsfortegnelsen
+\addcontentsline{toc}{chapter}{\protect\numberline{}Sammendrag}
+
+\newpage
+
+
+
+% rett høyre- og venstremarg
+\justifying
+
+% ingen innrykk ved nytt avsnitt
+\setlength{\parindent}{0em} 
+
+% ----------------------------------------------------
+%
+% SLETT NESTE LINJE
+\input{noen_vurderingskriterier.tex}
+% ----------------------------------------------------
+
+
+
+\clearpage
+
+% start vanlig nummering
+% Side 1 skal ALLTID være der hvor kapittel 1 starter
+\pagenumbering{arabic}
+
+
+\pagestyle{fancy}
+% Tømmer eksisterende oppsett
+\fancyhead{}
+\fancyfoot{}
+% Marker-format (kapittel, seksjon, subseksjon)
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
+\renewcommand{\sectionmark}[1]{\markright{\thesection\ #1}}
+\renewcommand{\subsectionmark}[1]{\markright{\thesubsection\ #1}}
+% Header: venstre = seksjon/underseksjon
+\fancyhead[L]{\bfseries\rightmark}
+% Header: høyre = sidetall
+\fancyhead[R]{\bfseries\thepage}
+% (Valgfritt) Linje under header
+\renewcommand{\headrulewidth}{0.4pt}
+% Footer tom (kan endres om du vil ha sidetall nederst)
+\renewcommand{\footrulewidth}{0pt}
+% Sidetall også nede i midten
+\fancyfoot[C]{\thepage}
+
+
+\input{kap1_integrasjon.tex}
+\input{kap2_filtrering.tex}
+\input{kap3_derivasjon.tex}
+\input{kap4_PID_regulator.tex}
+\input{kap5_manuell_kjoring.tex}
+\input{kap6_noe.tex}
+\input{kap7_noe.tex}
+\input{Rapport/kap8_noe}
+\input{Rapport/kap9_noe}
+\input{konklusjon.tex}
+
+
+% Første linje er bibliografistilen, her finner flere varianter som du
+% prøve. Andre linje er selve filen med dine referanser. Siste linje
+% legger bibliografi inn i innholdsfortegnelsen. 
+
+\bibliographystyle{plain}
+\bibliography{referanser.bib}
+\addcontentsline{toc}{chapter}{Bibliografi} 
+
+
+\appendix
+
+\addcontentsline{toc}{chapter}{Vedlegg}
+\renewcommand{\appendixname}{Vedlegg}
+\renewcommand{\appendixpagename}{Vedlegg}
+
+
+
+
+\chapter{Timelister}\label{ch:vedlegg_A}
+
+
+\begin{table}[H]
+	\centering
+	\caption{Timelister for gruppe 26XX i faget ELE130.}
+              \begin{tabular}{|c|c|c|c|c|c|}\hline
+                Navn/uke & Altin & Alia 
+                &  Massil & Saqib\\\hline\hline 
+	        11 & 8 & 6 & 8 & 8 \\\hline
+	        12 & 23 & 26 & 26 & 24 \\\hline
+	        13 & 4 & 6 & 6 & 6 \\\hline
+	        14 & & & &  \\\hline
+	        15 & & & &  \\\hline
+	        16 & & & &  \\\hline
+	        17 & & & &  \\\hline\hline
+	        Sum & & & &  \\\hline
+	\end{tabular}
+	\label{tab:timeliste}
+\end{table}
+
+
+\chapter{Legoutstyr og innsamling av målinger}
+Som et alternativ til å vise bilder av oppkoplingene i selve
+rapportdelen,
+kan dere legge inn all denne informasjonen her og heller
+referere til dette vedlegget i de ulike kapitlene.
+
+
+\chapter{Prosjekt 01 - Numerisk Integrasjon}
+
+\section{Numerisk integrasjon av en konstant}
+\label{app:num_int_konst}
+Koden viser implementasjon av trapesmetoden for numerisk integrasjon
+av volumstrøm.
+\lstinputlisting[basicstyle=\scriptsize\ttfamily,
+caption={Kode for numerisk integrasjon av volumstrøm},
+label=kode:serie3]{Serie3_Vannglass.m}
+
+\section{Numerisk integrasjon av en sinus}
+\lstinputlisting[basicstyle=\scriptsize\ttfamily,
+caption={Kode for numerisk integrasjon av en sinus},
+label=kode:serie5]{Serie5_PumpeBallong.m}
+
+
+\chapter{Prosjekt 02 - Filtrering}
+
+\section{Gammeldags termometer}
+\lstinputlisting[basicstyle=\scriptsize\ttfamily,
+caption={Kode for filtrering av termometermålinger},
+label=kode:termo_app]{Serie1_Termometer.m}
+
+\section{Filtrering av intensitetsprofil i bilde}
+\lstinputlisting[basicstyle=\scriptsize\ttfamily,
+caption={Kode for filtrering av intensitetsprofil fra Lena-bildet},
+label=kode:lena_app]{Serie2_FiltrerLena.m}
+
+\section{Ødelagt stempelpumpe med støy}
+\lstinputlisting[basicstyle=\scriptsize\ttfamily,
+caption={Kode for lavpass- og høypassfiltrering av pumpesignal},
+label=kode:pumpe6_app]{Serie6_PumpeBallong.m}
+
+\section{Hjelpefunksjoner}
+
+\lstinputlisting[basicstyle=\scriptsize\ttfamily,
+caption={LavpassFilter -- første ordens IIR lavpassfilter},
+label=kode:lavpass_app]{LavpassFilter.m}
+
+\lstinputlisting[basicstyle=\scriptsize\ttfamily,
+caption={HoypassFilter -- første ordens IIR høypassfilter},
+label=kode:hoypass_app]{HoypassFilter.m}
+
+\lstinputlisting[basicstyle=\scriptsize\ttfamily,
+caption={IIRFilter -- dokumenterer filterresultat med plot},
+label=kode:iir_app]{IIRFilter.m}
+
+\lstinputlisting[basicstyle=\scriptsize\ttfamily,
+caption={FrekvensSpekter -- beregner og plotter amplitudespekter},
+label=kode:frekvens_app]{FrekvensSpekter.m}
+
+\end{document}
+
+
+
+\end{document}
+
+

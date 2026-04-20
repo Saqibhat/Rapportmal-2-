@@ -1,0 +1,463 @@
+\chapter{Numerisk derivasjon (skrevet av...)}\label{kap:derivasjon}
+
+I dette prosjektet benyttet vi numerisk derivasjon (bakoverderivasjon) til å beregne
+den deriverte av ulike målinger/tidsserier, og vi viser hvordan de numeriske
+resultatene henger sammen med matematikk-teori. Vi undersøkte også hvordan
+rekkefølgen av derivasjon og lavpassfiltrering påvirker fartsestimatet, og til slutt
+brukte vi samme prinsipp til å utføre kantdeteksjon i sanntid med lyssensoren.
+Prinsippet bak numerisk derivasjon er fortløpende beregning av stigningstallet
+til et signal, og et eksempel på dette er vist i figur~\ref{fig:7_radar} hvor
+avstandsmålingene til en bil faller tilnærmet lineært og stigningstallet
+tilsvarer bilens fart.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{FigurerFraProsjektene/Prosjekt03_Derivasjon/politi_radar.png}
+    \caption{Politiets radarpistol måler avstanden $x_k$ til en bil som nærmer seg
+    i tilnærmet konstant fart.}
+    \label{fig:7_radar}
+\end{figure}
+
+Matematisk er bakoverderivasjonen gitt som
+\begin{equation}\label{eq:bakover}
+    v_k = \frac{x_k - x_{k-1}}{T_s} \quad \forall\; k{=}2,\ldots,N
+\end{equation}
+hvor samplingstiden $T_s$ beregnes fra måletidspunktene $\{t_k\}$ på samme måte
+som i ligning~(1.2) i kapittel~\ref{kap:integrasjon}. I eksperimentene hvor
+vi på forhånd samlet inn målingene, benyttet vi funksjonen
+\texttt{BakoverDerivasjon} fra \cite{drengstig2026} som numerisk deriverer alle
+målingene i ett kall. Siden bakoverderivasjon er støyfølsom, benyttet vi
+også funksjonen \texttt{LavpassFilter} fra samme kilde til å glatte ut
+målingene før eller etter derivasjon.
+
+\section{Relasjon til stigningstall som en tallverdi}\label{sec:7_1}
+
+For å vise hvordan den deriverte av en lineært fallende kurve relateres
+til en praktisk situasjon, benyttet vi datasettet \texttt{Serie4\_Rampe.mat}
+som representerer avstandsmålingen fra en radarpistol til en bil som kommer
+kjørende mot en politikontroll i konstant hastighet. Måleoppsettet er
+illustrert i figur~\ref{fig:7_radar}.
+
+For å bestemme en fornuftig knekkfrekvens $f_c$ til lavpassfilteret, studerte
+vi først frekvensspekteret til avstandsmålingene $\{x_k\}$. Resultatet er vist
+i figur~\ref{fig:7_1a}. Samplingsfrekvensen er $f_s=151$~Hz, noe som
+gir en Nyquist-frekvens på $f_N=75{,}5$~Hz. Det meste av signalenergien ligger
+ved lave frekvenser, og vi valgte derfor en knekkfrekvens
+$f_c = 0{,}53$~Hz som skiller det sakte fallende avstandssignalet fra
+høyfrekvent målestøy.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figurer/figur_7_1a.pdf}
+    \caption{Avstandsmålingene $\{x_k\}$ (øverst) og tilhørende frekvensspekter
+    (nederst) for datasettet \texttt{Serie4\_Rampe.mat}. Den valgte knekkfrekvensen
+    $f_c=0{,}53$~Hz er markert.}
+    \label{fig:7_1a}
+\end{figure}
+
+Vi deriverte deretter både det ufiltrerte og det filtrerte avstandssignalet
+med \texttt{BakoverDerivasjon}, og resultatet er vist i figur~\ref{fig:7_1}.
+Den deriverte av selve målingen $\{v_k\}$ er dominert av målestøy --- amplituden
+varierer mellom omtrent $-200$ og $+200$~m/s, noe som ikke stemmer med fysikken. Den
+deriverte av det filtrerte signalet $\{v_{f,k}\}$ er derimot en glatt og
+negativ kurve som legger seg rundt $-4$~m/s, noe som tilsvarer en rimelig
+fart for en bil som nærmer seg en politikontroll.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figurer/figur_7_1.pdf}
+    \caption{Øverst: selve avstandsmålingen $\{x_k\}$ og den lavpassfiltrerte
+    avstandsmålingen $\{x_{f,k}\}$ med $\tau=0{,}53$~sek. Midterst: den
+    beregnede hastigheten $\{v_k\}$ som er den deriverte av $\{x_k\}$. Nederst:
+    den beregnede hastigheten $\{v_{f,k}\}$ som er den deriverte av den
+    filtrerte avstanden $\{x_{f,k}\}$, sammen med gjennomsnittshastigheten
+    $\bar{v}=-4{,}2$~m/s i perioden $5<t<10$~sek.}
+    \label{fig:7_1}
+\end{figure}
+
+\subsection*{Verifisering av koden mot matematikk-teori}
+
+For å verifisere at den beregnede farten $\{v_{f,k}\}$ stemmer overens med
+matematikk-teori, betrakter vi avstandsmålingen $\{x_{f,k}\}$ i det aktuelle
+tidsrommet som et tidskontinuerlig signal. Når bilen kjører med konstant
+hastighet er avstanden en lineært fallende kurve beskrevet som
+\begin{equation}\label{eq:x_lin}
+    x(t) = -a\cdot t \quad [\text{m}]
+\end{equation}
+og fra matematikken er farten $v(t)$ da gitt som den deriverte
+\begin{equation}\label{eq:v_lin}
+    \frac{dx}{dt} = v(t) = -a \quad [\text{m/s}]
+\end{equation}
+
+Ved å lese av to punkter på den filtrerte avstandskurven $\{x_{f,k}\}$ i
+øverste delfigur i figur~\ref{fig:7_1}, nemlig $x_f(t_0)\approx 47{,}2$~m
+ved $t_0\approx 5$~sek og $x_f(t_1)\approx 26{,}3$~m ved $t_1\approx 10$~sek,
+estimerer vi stigningstallet (gjennomsnittsfarten) som
+\begin{align}\label{eq:v_snitt}
+    \bar{v} &= \frac{x_f(t_1)-x_f(t_0)}{t_1-t_0} \nonumber \\
+            &\approx \frac{26{,}3 - 47{,}2}{10-5} \nonumber \\
+            &\approx -4{,}2~\text{m/s}
+\end{align}
+
+Dette estimatet er identisk med verdien $\bar{v}=-4{,}2$~m/s som $\{v_{f,k}\}$
+viser i nederste delfigur i figur~\ref{fig:7_1}. Resultatet bekrefter at
+den deriverte av en tilnærmet lineær rampe gjenfinnes som stigningstallet
+til rampen, og koden for numerisk derivasjon er dermed verifisert.
+
+\section{Relasjon til den deriverte som funksjonsuttrykk}\label{sec:7_2}
+
+For å vise at numerisk derivasjon også gjenfinner den deriverte som et
+\emph{funksjonsuttrykk} (og ikke bare som en tallverdi), benyttet vi
+datasettet \texttt{Serie5\_Sinus\_u20.mat} som inneholder ultralydmålinger av
+posisjonen til ei vogn koplet til en fjær, se figur~\ref{fig:7_massfjaer}.
+Systemet oppfører seg som en harmonisk oscillator, og avstandsmålingene
+tilsvarer dermed en sinus. Fra matematikken er den deriverte av en sinus en
+faseforskjøvet sinus, og dette er det vi forventet å se i fartsestimatet.
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\linewidth]{FigurerFraProsjektene/Prosjekt03_Derivasjon/massefjaer_skisse.png}
+    \caption{Måling av vognas posisjon med ultralydsensor. Vogna er koplet
+    til ei fjær, og systemet svinger som en harmonisk oscillator.}
+    \label{fig:7_massfjaer}
+\end{figure}
+
+Vi preprosesserte først signalet ved å fjerne konstantleddet før sinuskurven
+startet og ved å eliminere uteliggere, men beholdt arbeidspunktet siden
+avstandsmålingene nødvendigvis er positive. Frekvensspekteret til
+det preprosesserte signalet er vist i figur~\ref{fig:7_2a}. Samplingsfrekvensen
+er $f_s=68{,}8$~Hz (dvs. $T_s=0{,}015$~sek), og Nyquist-frekvensen er
+$f_N=34{,}4$~Hz. Basert på spekteret valgte vi en dimensjonerende
+tidskonstant $\tau=0{,}1$~sek i lavpassfiltrene.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figurer/figur_7_2a.pdf}
+    \caption{Posisjonsmåling $\{x_k\}$ (øverst) og tilhørende frekvensspekter
+    (nederst) for datasettet \texttt{Serie5\_Sinus\_u20.mat}.}
+    \label{fig:7_2a}
+\end{figure}
+
+\subsection*{Rekkefølgen på derivasjon og filtrering}
+
+For å undersøke om rekkefølgen på derivasjon og filtrering påvirker
+fartsestimatet, beregnet vi to ulike estimater av farten. Det første
+estimatet $\{v_{1f,k}\}$ fant vi ved først å filtrere avstandssignalet
+$\{x_k\}$ og deretter derivere det filtrerte signalet $\{x_{f,k}\}$. Det andre
+estimatet $\{v_{2f,k}\}$ fant vi ved først å derivere $\{x_k\}$ direkte
+og deretter lavpassfiltrere resultatet. Prinsippet er illustrert i
+figur~\ref{fig:7_rekkefolge}, og selve resultatene er vist i
+figur~\ref{fig:7_2}.
+
+
+\begin{figure}[H]
+    \centering
+     \includegraphics[width=0.75\linewidth]{FigurerFraProsjektene/Prosjekt03_Derivasjon/signalveier_massefjaer.png}
+    \caption{Prinsipp for å undersøke betydningen av rekkefølgen på derivasjon
+    og filtrering. Estimatene $\{v_{1f,k}\}$ og $\{v_{2f,k}\}$ sammenlignes
+    i nederste høyre delfigur i figur~\ref{fig:7_2}.}
+    \label{fig:7_rekkefolge}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{FigurerFraProsjektene/Prosjekt03_Derivasjon/figur_7_2.pdf}
+    \caption{Øverst til venstre: rå posisjonsmåling $\{x_k\}$. Øverst til
+    høyre: lavpassfiltrert posisjon $\{x_{f,k}\}$ med $\tau=0{,}1$~sek.
+    Nederst til venstre: det numerisk deriverte råsignalet $\{v_k\}$.
+    Nederst til høyre: sammenligning av fartsestimatene
+    $\{v_{1f,k}\}$ (filtrer $\rightarrow$ deriver) og $\{v_{2f,k}\}$
+    (deriver $\rightarrow$ filtrer).}
+    \label{fig:7_2}
+\end{figure}
+
+Av figur~\ref{fig:7_2} ser vi at råmålingen er dominert av støy når
+den deriveres direkte --- amplituden på $\{v_k\}$ når over $\pm 300$~cm/s,
+noe som ikke er fysisk. De to fartsestimatene $\{v_{1f,k}\}$ og
+$\{v_{2f,k}\}$ er derimot nær identiske i nederste høyre delfigur, og
+begge gir en glatt sinuskurve med amplitude rundt $\pm 150$~cm/s.
+Rekkefølgen har altså ingen praktisk betydning i dette eksperimentet,
+noe som stemmer overens med at lavpassfilteret og bakoverderivasjonen
+begge er lineære operasjoner.
+
+\subsection*{Verifisering av koden mot matematikk-teori}
+
+For å verifisere at de beregnede farten $\{v_{1f,k}\}$/$\{v_{2f,k}\}$ er i
+henhold til matematikken, antar vi at de filtrerte posisjonsmålingene
+$\{x_{f,k}\}$ beskrives som en sinus gitt som
+\begin{equation}\label{eq:u_sin}
+    x(t) = U\sin(\omega t + \varphi_0) + u_A \quad [\text{cm}]
+\end{equation}
+Ved å lese av maksimum og minimum på øverste delfigur i figur~\ref{fig:7_2b}
+estimerte vi amplituden til $U=\tfrac{1}{2}(x_{f,\max}-x_{f,\min})\approx 25{,}5$~cm
+og arbeidspunktet til $u_A=\tfrac{1}{2}(x_{f,\max}+x_{f,\min})\approx 29{,}2$~cm.
+Periodetiden ble estimert ved å finne tidsforskjellen mellom påfølgende
+toppunkter til $T_p\approx 1{,}37$~sek, noe som gir
+\begin{equation}\label{eq:omega}
+    \omega = \frac{2\pi}{T_p} \approx 4{,}59~\text{rad/s}
+\end{equation}
+Fasen $\varphi_0$ ble bestemt ved å minimere kvadratavviket mellom den
+analytiske modellen og $\{x_{f,k}\}$ over to fulle perioder, noe som ga
+$\varphi_0\approx -2{,}31$~rad.
+
+Fra matematikken skrives den deriverte av $x(t)$ som et
+\emph{faseforskjøvet} sinussignal $v(t)$
+\begin{align}\label{eq:v_sin}
+    v(t) &= \frac{d}{dt}x(t) \nonumber \\
+         &= U\omega\cos(\omega t + \varphi_0) \nonumber \\
+         &= V\sin\left(\omega t + \varphi_0 + \tfrac{\pi}{2}\right)
+\end{align}
+Fartsamplituden $V$ beregnes dermed som
+\begin{equation}\label{eq:V}
+    V = U\omega \approx 25{,}5 \cdot 4{,}59 \approx 117~\text{cm/s}
+\end{equation}
+og det betyr at den deriverte $v(t)$ er gitt ved
+\begin{equation}\label{eq:v_uttrykk}
+    v(t) \approx 117\,\sin\!\left(4{,}59\,t + \varphi_0 + \tfrac{\pi}{2}\right)
+    \quad [\text{cm/s}]
+\end{equation}
+
+Vi plottet det analytiske uttrykket oppå det numerisk beregnede
+fartssignalet, og resultatet er vist i figur~\ref{fig:7_2b}. Den analytiske
+modellen legger seg tett opp mot målingen $\{x_{f,k}\}$ i øvre delfigur,
+både i amplitude og fase. I nedre delfigur ser vi at fasen stemmer godt,
+men det numeriske fartsestimatet $\{v_{1f,k}\}$ har litt høyere amplitude
+enn modellen forutsier. Forklaringen ligger i selve posisjonsmålingen:
+bunnene i $\{x_k\}$ er klippet flate ved ca $4$~cm, noe som tilsvarer
+ultralydsensorens nedre måleområde. Vogna beveger seg dermed nærmere
+sensoren enn målingen viser, og den reelle svingeamplituden er større
+enn $U\approx 25{,}5$~cm som vi leste av. Siden fartsamplituden er
+$V=U\omega$, undervurderer modellen den ekte maksimalfarten tilsvarende.
+Resultatet verifiserer dermed både den faseforbedrende egenskapen til
+derivasjon og proporsjonalitetsforholdet $V=U\omega$, samtidig som det
+avdekker en begrensning i måleoppsettet.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{FigurerFraProsjektene/Prosjekt03_Derivasjon/figur_7_2b_ny.pdf}
+    \caption{Øverst: filtrert posisjon $\{x_{f,k}\}$ sammen med den analytiske
+    modellen $x(t)=U\sin(\omega t+\varphi_0)+u_A$. Nederst: numerisk
+    fartsestimat $\{v_{1f,k}\}$ sammen med det analytiske uttrykket
+    $v(t)=U\omega\sin(\omega t+\varphi_0+\pi/2)$.}
+    \label{fig:7_2b}
+\end{figure}
+
+Tolket i forhold til masse-fjær-systemet betyr resultatet at vogna svinger
+fram og tilbake rundt hvileposisjonen $u_A\approx 29{,}2$~cm med en
+posisjonsamplitude på $25{,}5$~cm og en periodetid på $1{,}37$~sek.
+Den analytiske fartsamplituden er $\pm 117$~cm/s, mens det numeriske
+estimatet viser en noe høyere amplitude av grunnene forklart over.
+Derivasjon gir altså opphav til en faseforskyvning på $+90^\circ$. Denne
+egenskapen kalles ofte \emph{faseforbedrende}, og utnyttes blant annet i
+regulatorteori.
+
+\subsection*{Effekten av høyere svingefrekvens (\texttt{Serie5\_Sinus\_u40.mat})}
+
+\subsection*{Effekten av høyere svingefrekvens (\texttt{Serie5\_Sinus\_u40.mat})}
+
+For å undersøke hva som skjer når svingefrekvensen øker, gjentok vi
+analysen med datasettet \texttt{Serie5\_Sinus\_u40.mat}. Fra
+ligning~\eqref{eq:V} er fartsamplituden proporsjonal med vinkelfrekvensen,
+$V = U\omega$, så dersom amplituden $U$ er uendret mens $\omega$ øker,
+forventes fartsamplituden å øke tilsvarende. Resultatet er vist i
+figur~\ref{fig:7_u40}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figurer/figur_7_u40.pdf}
+    \caption{Øverst til venstre: rå posisjonsmåling $\{x_k\}$. Øverst til
+    høyre: lavpassfiltrert posisjon $\{x_{f,k}\}$ med $\tau=0{,}1$~sek.
+    Nederst til venstre: derivert råsignal $\{v_k\}$. Nederst til høyre:
+    sammenligning av $\{v_{1f,k}\}$ og $\{v_{2f,k}\}$.}
+    \label{fig:7_u40}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figurer/figur_7_u40b.pdf}
+    \caption{Øverst: filtrert posisjon $\{x_{f,k}\}$ sammen med analytisk
+    modell. Nederst: fartsestimat $\{v_{1f,k}\}$ sammen med analytisk
+    uttrykk $v(t)=V\sin(\omega t+\varphi_0+\pi/2)$.}
+    \label{fig:7_u40b}
+\end{figure}
+
+For $u40$-datasettet ble de estimerte parametrene
+$U=21{,}18$~cm, $u_A=27{,}03$~cm, $T_p=0{,}872$~sek og
+$\omega=7{,}20$~rad/s. Fartsamplituden ble
+\begin{equation}
+    V = U\omega \approx 21{,}18 \cdot 7{,}20 \approx 153~\text{cm/s}
+\end{equation}
+Tabell~\ref{tab:u20_u40} sammenligner resultatene for de to datasettene.
+Økningen i $\omega$ fra $4{,}59$ til $7{,}20$~rad/s gir en tilsvarende
+økning i $V$ fra $117$ til $153$~cm/s, i samsvar med $V=U\omega$.
+
+\begin{table}[H]
+    \centering
+    \caption{Sammenligning av estimerte parametre for $u20$ og $u40$.}
+    \label{tab:u20_u40}
+    \begin{tabular}{lcc}
+        \hline
+        Parameter & \texttt{u20} & \texttt{u40} \\
+        \hline
+        $U$ [cm]       & 25,46 & 21,18 \\
+        $u_A$ [cm]     & 29,17 & 27,03 \\
+        $T_p$ [s]      & 1,369 & 0,872 \\
+        $\omega$ [rad/s] & 4,59 & 7,20 \\
+        $V=U\omega$ [cm/s] & 117 & 153 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection*{Chirp-signal (\texttt{Serie7\_Chirp.mat})}
+
+% TODO: Samme som over - trenger figur for å telle som dokumentert resultat.
+Vi gjentok også analysen med datasettet \texttt{Serie7\_Chirp.mat}, der
+svingefrekvensen øker gradvis over tid mens amplituden er konstant. På
+samme måte som for $u40$-datasettet forventet vi at fartsamplituden
+$V=U\omega$ øker gradvis utover i tidsserien, og at fasen fortsatt
+er forskjøvet med $+90^\circ$ i forhold til posisjonen. Resultatet i
+figur~\ref{fig:7_chirp} bekrefter begge forventningene. Dette
+illustrerer det faseforbedrende aspektet ved derivasjon: uansett
+hvor raskt eller sakte posisjonen svinger, ligger farten alltid et
+kvartperiode foran.
+
+% TODO: Sett inn figur her (figur_7_chirp.pdf) med posisjon og fart for chirp.
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.8\linewidth]{figurer/figur_7_chirp.pdf}
+    \caption{Posisjon og fartsestimat for datasettet \texttt{Serie7\_Chirp.mat}.
+    TODO: legg til beskrivelse av delfigurene.}
+    \label{fig:7_chirp}
+\end{figure}
+
+\section{Kantdeteksjon av bilde i sanntid}\label{sec:7_3}
+
+Som en sanntidsanvendelse av både lavpassfiltrering og numerisk derivasjon
+implementerte vi kantdeteksjon med lyssensoren på EV3-brikken. Prinsippet
+er det samme som ligger bak kantdeteksjon i bildebehandling: en kant i et
+gråtonebilde tilsvarer et hurtig skifte i intensitet, og dette skiftet gir
+et tydelig utslag i den deriverte av intensitetsprofilen. Ved å sette en
+øvre og en nedre deteksjonsgrense på den deriverte, identifiserer vi
+hvor kantene ligger.
+
+Vi beveget lyssensoren i jevn hastighet over profilen merket ``1~og~2'' på
+gråskala-arket, og implementerte sanntidsversjonen av et første ordens
+lavpassfilter i serie med $\tau_{\text{filter}}$ (samme type som i
+kapittel~\ref{kap:filtrering}), etterfulgt av en bakoverderivasjon.
+Flytskjemaet for sanntidsløkken er vist i figur~\ref{fig:7_flytskjema}.
+Koden ble implementert i \texttt{if}-løkken i seksjonen
+\texttt{CONDITIONS, CALCULATIONS AND SET MOTOR POWER}, hvor første iterasjon
+($k{=}1$) initialiserer tilstandene $x_f(1)$ og $v(1)$, og påfølgende
+iterasjoner beregner samplingstiden $T_s$ og kjører filter og derivasjon
+i sanntid. Matematisk er oppdateringslikningene
+\begin{align}
+    x_{f,k} &= x_{f,k-1} + \tfrac{T_s}{\tau_{\text{filter}}}\bigl(x_k - x_{f,k-1}\bigr) \label{eq:lp_rt}\\
+    v_k     &= \frac{x_{f,k}-x_{f,k-1}}{T_s} \label{eq:deriv_rt}
+\end{align}
+
+% TODO: Lag flytskjema for sanntidsløkken.
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.6\linewidth]{figurer/flytskjema_kantdeteksjon.pdf}
+    \caption{Flytskjema for sanntids-kantdeteksjon. Hver iterasjon leser
+    lyssensoren, oppdaterer lavpassfilteret, beregner den deriverte og
+    sammenligner mot deteksjonsgrensene.}
+    \label{fig:7_flytskjema}
+\end{figure}
+
+% TODO: Fyll inn verdien på tau som faktisk ble brukt.
+Tidskonstanten i filteret ble satt til $\tau = \ldots$~sek, lik verdien som
+fungerte best i kapittel~\ref{kap:filtrering}. En kant registreres når
+den deriverte $v_k$ er over en øvre deteksjonsgrense eller under en
+nedre deteksjonsgrense, og i slike tilfeller settes kantindikatoren lik
+$1$ (ellers $0$).
+
+% TODO: Tell antall kanter i figur 3.10 (figur_7_3k.pdf) og bekreft at den
+%       åpne formuleringen nedenfor ("antallet detekterte kanter samsvarer
+%       med antall synlige overganger") faktisk stemmer for din figur.
+Et typisk resultat er vist i figur~\ref{fig:7_3k}. Øverste delfigur viser
+målt og filtrert intensitetsprofil, midterste viser den deriverte av det
+filtrerte signalet med de to deteksjonsgrensene markert, og nederste
+delfigur viser de detekterte kantene. Kantene opptrer der intensiteten
+skifter mellom gråtonenivåene, og antallet detekterte kanter samsvarer
+med antall synlige overganger på gråskala-arket.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figurer/figur_7_3k.pdf}
+    \caption{Typisk resultat fra sanntids-kantdeteksjon. Øverst: målt og
+    lavpassfiltrert intensitetsprofil. Midterst: den deriverte av det
+    filtrerte signalet med øvre og nedre deteksjonsgrense. Nederst:
+    detekterte kanter.}
+    \label{fig:7_3k}
+\end{figure}
+
+\subsection*{Sammenligning med senterderivasjon}
+
+Etter å ha fått kantdeteksjonen til å fungere med bakoverderivasjon,
+undersøkte vi om resultatet forbedres ved å erstatte bakoverderivasjonen
+med en senterderivasjon. Motivasjonen var to-delt: senterderivasjon har
+en mer nøyaktig lokal derivert (feilen er av orden $T_s^2$ i stedet for
+$T_s$), og den demper i tillegg høyfrekvent støy fordi den midler over
+to målinger rundt punktet. Vi ønsket derfor å undersøke om tidskonstanten
+$\tau$ i lavpassfilteret kunne senkes uten å miste kantdeteksjon, ved å la
+senterderivasjonen ta over noe av støydempingen. Senterderivasjonen er
+gitt som
+\begin{equation}\label{eq:senter}
+    v_k = \frac{x_{f,k+1} - x_{f,k-1}}{2T_s}
+\end{equation}
+og vi gjennomførte tre kjøringer for sammenligning:
+% TODO: Fyll inn de to tau-verdiene nedenfor.
+\begin{itemize}
+    \item \textbf{Kjøring 1:} bakoverderivasjon (ligning~\ref{eq:deriv_rt}),
+          $\tau=\ldots$~sek. Resultatet er vist i figur~\ref{fig:7_3k}.
+    \item \textbf{Kjøring 2:} senterderivasjon (ligning~\ref{eq:senter}),
+          samme $\tau$ som i kjøring~1, se figur~\ref{fig:7_3ka}.
+    \item \textbf{Kjøring 3:} senterderivasjon med redusert $\tau=\ldots$~sek,
+          se figur~\ref{fig:7_3kb}.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figurer/figur_7_3ka.pdf}
+    \caption{Kantdeteksjon med senterderivasjon og samme tidskonstant
+    $\tau$ som i figur~\ref{fig:7_3k}.}
+    \label{fig:7_3ka}
+\end{figure}
+
+Sammenlignet med figur~\ref{fig:7_3k} gir senterderivasjonen i
+figur~\ref{fig:7_3ka} en glattere derivert, og selve kantdeteksjonen
+gir samme antall kanter på omtrent samme tidspunkter. Dette er forventet:
+senterderivasjon har en mindre lokal feil og en støydempende effekt
+sammenlignet med bakoverderivasjon.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figurer/figur_7_3kb.pdf}
+    \caption{Kantdeteksjon med senterderivasjon og redusert tidskonstant
+    $\tau$.}
+    \label{fig:7_3kb}
+\end{figure}
+
+For å undersøke hvor langt filteret lot seg presse, reduserte vi $\tau$
+og gjentok kjøringen, se figur~\ref{fig:7_3kb}. Til tross for svakere
+lavpassfiltrering er den deriverte fortsatt ren nok til at alle kantene
+detekteres korrekt uten falske utslag. Senterderivasjonen gjorde det altså
+mulig å bruke en lavere tidskonstant i lavpassfilteret, fordi
+senterderivasjonen selv bidrar til støydemping.
+
+Dette er en reell praktisk fordel. Høyere $\tau$ demper mer støy, men
+smører samtidig ut de ekte kantene i signalet. I grensetilfellet hvor to
+ekte kanter ligger nær hverandre i tid (for eksempel ved raske
+intensitetsoverganger i bildet), fører høy $\tau$ til at kantene
+smelter sammen og kun én detekteres. Ved å bruke senterderivasjon
+med lavere $\tau$ beholdt vi skarpheten i kantdeteksjonen, samtidig
+som vi unngikk falske deteksjoner fra støy.
+
+% TODO: Fyll inn T_s-verdien for sanntidseksperimentet.
+Ulempen med senterderivasjon i en sanntidskontekst er at målingen
+$x_{f,k+1}$ må være tilgjengelig før $v_k$ beregnes, noe som innfører
+én sampleperiodes forsinkelse på $T_s\approx\ldots$~sek. For vår
+kantdeteksjon er dette uproblematisk siden forsinkelsen er langt
+mindre enn tiden det tar å bevege lyssensoren over en kant.

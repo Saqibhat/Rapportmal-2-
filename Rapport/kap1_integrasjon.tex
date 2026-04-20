@@ -1,0 +1,550 @@
+\chapter{Numerisk integrasjon av tidsserier og simulering av
+  ODE (skrevet av Altin Krasniqi)}\label{kap:integrasjon}
+ 
+%=============================================================
+\section{Introduksjon}\label{sec:intro_integrasjon}
+%=============================================================
+ 
+I dette prosjektet benyttet vi numerisk integrasjon (trapesintegrasjon) til
+å beregne integralet av ulike målinger/tidsserier, og vi viser hvordan de
+numeriske resultatene henger sammen med matematikk-teori. Vi utførte også
+numerisk integrasjon av differensialligninger ved bruk av Eulers
+forovermetode. Prinsippet bak numerisk integrasjon er fortløpende
+arealberegning under en kurve, og et eksempel på dette er vist i
+figur~\ref{fig:prinsipp_trapes} som viser integralet $\{y_k\}$ som
+trapesintegrasjonen beregner ut fra et gitt målesignal $\{u_k\}$ tatt opp
+med varierende samplingstid $T_s$.
+ 
+\begin{figure}[H]
+    \centering
+    % FIGUR: Prinsippskisse av trapesintegrasjon (hentes fra kompendiet eller lages selv)
+    \includegraphics[width=0.75\textwidth]{FigurerFraProsjektene/Prosjekt01_NumeriskIntegrasjon/trapesmetoden_2.pdf}
+    \caption{Prinsippet bak numerisk integrasjon med trapesintegrasjon. Øverste
+    delfigur viser målingene $\{u_k\}$ tatt opp med varierende samplingstid,
+    og nederste delfigur viser hvordan integralet $\{y_k\}$ utvikler seg
+    over tid.}
+    \label{fig:prinsipp_trapes}
+\end{figure}
+ 
+Matematisk er trapesintegrasjon gitt som
+\begin{equation}\label{eq:trapes}
+    y_k = y_{k-1} + T_s \cdot \frac{1}{2}\bigl(u_{k-1} + u_k\bigr)
+    \quad \forall\; k{=}2,\ldots,N \quad \text{gitt } y_1
+\end{equation}
+hvor samplingstiden $T_s$ beregnes fra måletidspunktene $\{t_k\}$ som
+\begin{equation}\label{eq:Ts}
+    T_s = t_k - t_{k-1}, \quad \forall\; k{=}2,\ldots,N
+\end{equation}
+Ligningene~\eqref{eq:trapes} og~\eqref{eq:Ts} er tilrettelagt for
+implementering i en for- eller while-løkke for kjøring i sanntid. I de
+eksperimentene hvor vi på forhånd samlet inn målingene $\{u_k\}$,
+benyttet vi funksjonen \verb|TrapesIntegrasjon| fra~\cite{drengstig2026} som
+numerisk integrerer alle målingene i ett kall.
+ 
+For å verifisere at resultatene fra numerisk integrasjon stemmer overens med
+matematikk-teori, benytter vi to sammenhenger som gjelder for et generelt
+tidskontinuerlig signal $u(t)$. Det bestemte integralet over intervallet
+$[t_0, t_1]$ er definert som arealet under kurven
+\begin{equation}\label{eq:bestemt_integral}
+    A = \int_{t_0}^{t_1} u(t)\,dt
+\end{equation}
+og ved fundamentalteoremet er det samme arealet gitt som differansen av
+integralfunksjonen $y(t)$ i endepunktene
+\begin{equation}\label{eq:fundteorem}
+    \int_{t_0}^{t_1} u(t)\,dt = y(t_1) - y(t_0)
+\end{equation}
+I de påfølgende seksjonene benytter vi ligning~\eqref{eq:bestemt_integral}
+og~\eqref{eq:fundteorem} for å kontrollere at den numeriske beregningen
+gir samme resultat som den analytiske.
+ 
+%=============================================================
+\section{Numerisk integrasjon av en konstant}\label{sec:vannglass}
+%=============================================================
+
+For å vise hvordan det bestemte integralet av en konstant knyttes til en
+praktisk situasjon, benyttet vi vannglass-prosessen vist i
+figur~\ref{fig:vannglass_skisse}. I denne prosessen fyller vi vann på og
+drikker vann fra et glass, og den målte vannstrømmen $\{q_k\}$~[cl/s] er
+positiv ved påfylling og negativ ved drikking. Det resulterende
+vannvolumet $\{V_k\}$~[cl] i glasset er integralet av vannstrømmen.
+
+\begin{figure}[H]
+    \centering
+    % FIGUR: Håndskisse av vannglass med q_k og V_k (kap 1.1 fra figurmappen)
+    \includegraphics[width=0.45\textwidth]{FigurerFraProsjektene/Prosjekt01_NumeriskIntegrasjon/kap 1.1.png}
+    \caption{Vannglass-prosess med vannstrøm $\{q_k\}$~[cl/s] inn og ut av
+    glasset, og vannvolum $\{V_k\}$~[cl] som integralet av strømmen.}
+    \label{fig:vannglass_skisse}
+\end{figure}
+
+For å generere vannstrømmen $\{q_k\}$ benyttet vi lyssensoren på
+EV3-brikken sammen med gråskalaarket vist i
+figur~\ref{fig:lyssensor_grasskala}. Lyssensoren ble flyttet manuelt langs
+seksjon~3 av arket, og lysmålingene ble tolket som vannstrøm der positive
+verdier representerer påfylling og negative verdier representerer
+drikking.
+
+\begin{figure}[H]
+    \centering
+    % FIGUR: Bilde av lyssensor + gråskalaark (kap1.3 fra figurmappen)
+    \includegraphics[width=0.6\textwidth]{FigurerFraProsjektene/Prosjekt01_NumeriskIntegrasjon/kap1.3.png}
+    \caption{EV3-brikken med lyssensor, og gråskalaarket der seksjon~3 ble
+    brukt for å generere vannstrømmen $\{q_k\}$.}
+    \label{fig:lyssensor_grasskala}
+\end{figure}
+
+Målingene ble vasket ved å trekke fra startverdien slik at de første
+strømningsverdiene ble null. Kodeutdraget som utførte vaskingen og kalte
+\verb|TrapesIntegrasjon|-funksjonen er vist i kode~\ref{kode:vannglass},
+og den komplette koden er lagt i vedlegg~C.1. Resultatet er vist i
+figur~\ref{fig:vannglass}.
+
+\begin{lstlisting}[caption={Vasking av $\{q_k\}$ og numerisk integrasjon
+med \texttt{TrapesIntegrasjon}.},
+label={kode:vannglass}]
+load('Serie3_PosNegSprang.mat')
+q = Lys;            % [cl/s]
+q = q - q(1);       % vasker signalet
+q = q - 1;          % finjustering
+V = TrapesIntegrasjon(t, q);
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{FigurerFraProsjektene/Prosjekt01_NumeriskIntegrasjon/vannglass.pdf}
+    \caption{Øverste delfigur viser vannstrømmen $\{q_k\}$ med markert
+    areal mellom $t_0 = 1{,}86$~s og $t_1 = 5{,}21$~s. Nederste delfigur
+    viser det beregnede vannvolumet $\{V_k\}$ med avlesninger ved de
+    samme tidspunktene.}
+    \label{fig:vannglass}
+\end{figure}
+
+Av figur~\ref{fig:vannglass} ser vi at volumet stiger når vannstrømmen
+er positiv, holder seg tilnærmet konstant når vannstrømmen er nær null,
+og synker når vannstrømmen er negativ.
+
+\subsection*{Verifisering av koden mot matematikk-teori}
+
+For å verifisere resultatet mot matematikk-teori betrakter vi
+vannstrømmen $\{q_k\}$ som det tidskontinuerlige signalet $u(t)$. Av
+øverste delfigur i figur~\ref{fig:vannglass} leser vi av at $u(t)$ er
+tilnærmet konstant i det markerte tidsintervallet
+\begin{equation}\label{eq:u_konst}
+    u(t) = 12~[\text{cl/s}], \quad 1{,}86 \leq t \leq 5{,}21~\text{s}
+\end{equation}
+Det bestemte integralet fra ligning~\eqref{eq:bestemt_integral} gir da
+\begin{align}\label{eq:areal_verif}
+    A &= \int_{t_0}^{t_1} u(t)\,dt
+       = \int_{1{,}86}^{5{,}21} 12\,dt \nonumber \\
+      &= 12~[\text{cl/s}] \cdot (5{,}21 - 1{,}86)~[\text{s}] \nonumber \\
+      &= \underline{40{,}20~\text{cl}}
+\end{align}
+
+På tilsvarende måte betrakter vi volumet $\{V_k\}$ som integralfunksjonen
+$y(t)$. Ved å lese av $y(t_0)$ og $y(t_1)$ i nederste delfigur og benytte
+fundamentalteoremet fra ligning~\eqref{eq:fundteorem} får vi
+\begin{align}\label{eq:fund_verif}
+    \int_{t_0}^{t_1} u(t)\,dt &= y(t_1) - y(t_0) \nonumber \\
+      &= 42{,}52~[\text{cl}] - 2{,}01~[\text{cl}] \nonumber \\
+      &= \underline{40{,}51~\text{cl}}
+\end{align}
+
+De to estimatene er tilnærmet identiske, og vi konkluderer med at koden
+for numerisk integrasjon er verifisert. Den lille forskjellen på
+$0{,}31$~cl skyldes avrunding i avlesningene og at målingene $\{q_k\}$
+er noe støybefengt. Vi merker oss at volumet holder seg på det nivået
+det kom til etter at påfyllingen stoppet --- oversatt til matematiske
+termer betyr dette at integralet er et minneelement, siden volumet i
+glasset er resultatet av all tidligere påfylling og drikking.
+%=============================================================
+\section{Numerisk integrasjon av en sinus}\label{sec:pumpeballong}
+%=============================================================
+ 
+For å vise at numerisk integrasjon også gjenfinner den deriverte som et
+funksjonsuttrykk, benyttet vi målinger fra en ødelagt stempelpumpe som
+pumper vann inn og ut av en ballong, vist i
+figur~\ref{fig:pumpe_skisse}. Pumpen er ødelagt ved at ventilen som
+stenger utløpet mangler, slik at vannet flyttes fram og tilbake og den
+målte vannstrømmen $\{q_k\}$ blir sinusformet. Ballongvolumet $\{V_k\}$
+er integralet av strømmen.
+ 
+\begin{figure}[H]
+    \centering
+    % FIGUR: Pumpe-ballong-skisse (kap 1.2 fra figurmappen)
+    \includegraphics[width=0.65\textwidth]{FigurerFraProsjektene/Prosjekt01_NumeriskIntegrasjon/kap 1.2.png}
+    \caption{Stempelpumpe koblet til en ballong. Stempelbevegelsen
+    genererer vannstrømmen $\{q_k\}$~[cl/s] målt av flytsensoren (FT),
+    og ballongvolumet $\{V_k\}$~[cl] er integralet av strømmen.}
+    \label{fig:pumpe_skisse}
+\end{figure}
+ 
+Vi benyttet lyssensoren med 3D-printet hette påmontert EV3-brikken og
+gråskalaarket fra figur~\ref{fig:lyssensor_grasskala} med
+motorpådragssignal $u_A = 20$. Signalet $\{q_k\}$ ble vasket ved å
+fjerne middelverdien, slik at de første målingene ble null. Deretter
+benyttet vi funksjonen \verb|TrapesIntegrasjon| til å beregne
+ballongvolumet $\{V_k\}$. Kodeutdraget er vist i kode~\ref{kode:pumpe52},
+og resultatet er vist i figur~\ref{fig:pumpe52}.
+ 
+\begin{lstlisting}[caption={Vasking og integrasjon av $\{q_k\}$ med
+\texttt{TrapesIntegrasjon}. Den komplette koden er vist i vedlegg~C.2.},
+label={kode:pumpe52}]
+q  = q - mean(q);               % vasker signalet
+q  = q + 0.08;                  % finjustering
+V0 = U / (2*pi/Tp);             % initialverdi for integralet
+V  = TrapesIntegrasjon(t, q, IC=V0);
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Rapport/figurer/finalvannstrompumpeballong.pdf}
+    \caption{Øverste delfigur viser vannstrømmen $\{q_k\}$ og den
+    analytiske kurven $u(t)$. Nederste delfigur viser det beregnede
+    ballongvolumet $\{V_k\}$ og den analytiske løsningen $y(t)$.}
+    \label{fig:pumpe52}
+\end{figure}
+ 
+Fra øverste delfigur i figur~\ref{fig:pumpe52} leser vi av amplituden
+$U$ og periodetiden $T_p$ til vannstrømmen $\{q_k\}$ som
+\begin{equation}\label{eq:U_pumpe}
+    U = \frac{32{,}40 - (-21{,}60)}{2} = 27{,}00~\text{cl/s}
+\end{equation}
+\begin{equation}\label{eq:Tp_pumpe}
+    T_p = \frac{4{,}06 - 1{,}38}{2} = 1{,}34~\text{s}
+\end{equation}
+som gir en vinkelfrekvens
+\begin{equation}\label{eq:omega_pumpe}
+    \omega = \frac{2\pi}{T_p} = \frac{2\pi}{1{,}34} = 4{,}69~\text{rad/s}
+\end{equation}
+ 
+\subsection*{Verifisering av koden mot matematikk-teori}
+ 
+For å verifisere at det beregnede ballongvolumet $\{V_k\}$ er i henhold
+til matematikk-teori, antar vi at vannstrømmen kan beskrives som
+\begin{equation}\label{eq:u_sin_int}
+    u(t) = U\sin(\omega t)~[\text{cl/s}]
+\end{equation}
+Integralfunksjonen av et generelt sinussignal er gitt som
+\begin{equation}\label{eq:y_int}
+    y(t) = \int_0^t U\sin(\omega\tau)\,d\tau + y(0)
+         = -Y\cos(\omega t) + y_A
+\end{equation}
+hvor $Y = U/\omega$ og $y_A = U/\omega + y(0)$. Dette skrives som et
+faseforskjøvet sinussignal
+\begin{equation}\label{eq:y_fase}
+    y(t) = Y\sin\!\left(\omega t + \varphi\right) + y_A,
+    \quad \varphi = -\frac{\pi}{2}
+\end{equation}
+ 
+Med $y(0) = 0$ og verdiene for $U$ og $\omega$ fra~\eqref{eq:U_pumpe}
+og~\eqref{eq:omega_pumpe} får vi amplituden
+\begin{equation}\label{eq:Y_pumpe}
+    Y = \frac{U}{\omega} = \frac{27{,}00}{4{,}69} = 5{,}76~\text{cl}
+\end{equation}
+og den analytiske løsningen
+\begin{equation}\label{eq:y_analytisk}
+    y(t) = 5{,}76\,\sin\!\left(4{,}69\,t - \tfrac{\pi}{2}\right) + 5{,}76
+    ~[\text{cl}]
+\end{equation}
+ 
+Vi plottet det analytiske uttrykket oppå det numerisk beregnede
+ballongvolumet, og resultatet er vist i figur~\ref{fig:pumpe52}. Den
+analytiske modellen sammenfaller med det numeriske estimatet, noe som
+bekrefter at koden for numerisk integrasjon er verifisert.
+ 
+Ved å tolke resultatet i forhold til pumpen og ballongen, innebærer det
+at ved å pumpe vann som en sinus med amplitude $27{,}00$~cl/s og
+periodetid $1{,}34$~s, svinger ballongvolumet som en sinus mellom $0$
+og $11{,}52$~cl. Videre er sinusen for ballongvolumet forskjøvet med
+$-\pi/2$~rad i forhold til sinusen for vannstrømmen. I
+reguleringsteknikken omtales integrasjon som \emph{faseforverrende},
+nettopp fordi integrasjon av en sinus gir en faseforskyvning på
+$-90^\circ$.
+
+ 
+For å kontrollere amplituden og periodetiden vi leste av manuelt,
+beregnet vi også frekvensspekteret til $\{q_k\}$, vist i
+figur~\ref{fig:frekvens52}. Det dominante toppunktet er ved
+$f = 0{,}73$~Hz med amplitude $26{,}80$~cl/s, noe som tilsvarer
+$\omega = 4{,}59$~rad/s og $U = 26{,}80$~cl/s. Dette stemmer overens
+med de manuelt avleste verdiene, og den lille differansen skyldes støy
+i målingene.
+ 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Rapport/figurer/final_frekvenspumpeballong.pdf}
+    \caption{Frekvensspekteret til vannstrømmen $\{q_k\}$. Det dominante
+    toppunktet er ved $f = 0{,}73$~Hz med amplitude $26{,}80$~cl/s.}
+    \label{fig:frekvens52}
+\end{figure}
+
+ %=============================================================
+\subsection{Effekten av økt pumpefrekvens}\label{sec:pumpe_u40}
+%=============================================================
+
+For å undersøke hvordan volumsvingningene i ballongen avhenger av
+pumpefrekvensen, gjentok vi eksperimentet fra seksjon~\ref{sec:pumpeballong}
+med motorpådragssignal $u_A = 40$ i stedet for $u_A = 20$. Et høyere
+motorpådrag gir raskere stempelbevegelse, men samme slaglengde, slik
+at vi forventer høyere frekvens og tilnærmet uendret amplitude på
+vannstrømmen $\{q_k\}$.
+
+Målingene ble samlet inn og bearbeidet ved bruk av samme kodestruktur
+som i seksjon~\ref{sec:pumpeballong}. For å unngå hardkoding av
+parametere benyttet vi funksjonen \verb|FrekvensSpekter| til å bestemme
+grunnfrekvensen automatisk, og amplituden $U$ ble avlest direkte fra
+det vaskede tidssignalet. Det komplette skriptet er vist i
+vedlegg~C.2. Det vaskede signalet $\{q_k\}$ og det beregnede
+ballongvolumet $\{V_k\}$ er vist i figur~\ref{fig:pumpe_u40}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{FigurerFraProsjektene/Prosjekt01_NumeriskIntegrasjon/vannstromu40.pdf}
+    \caption{Øverste delfigur viser den målte vannstrømmen $\{q_k\}$
+    ved $u_A = 40$ sammen med den analytiske kurven $u(t)$. Nederste
+    delfigur viser det numerisk beregnede ballongvolumet $\{V_k\}$
+    sammen med den analytiske løsningen $y(t)$.}
+    \label{fig:pumpe_u40}
+\end{figure}
+
+Fra frekvensspekteret (vist i vedlegg) og avlesning av maks- og
+min-verdier i øverste delfigur i figur~\ref{fig:pumpe_u40} fikk vi
+parametrene
+\begin{equation}\label{eq:U_u40}
+    U = \frac{\max\{q_k\} - \min\{q_k\}}{2} = 27{,}50~\text{cl/s}
+\end{equation}
+\begin{equation}\label{eq:omega_u40}
+    \omega = 2\pi f = 2\pi \cdot 1{,}13 = 7{,}11~\text{rad/s}
+\end{equation}
+Med initialverdi $V_0 = U/\omega$ (jf. utledningen i
+seksjon~\ref{sec:pumpeballong}) ble den analytiske løsningen
+\begin{equation}\label{eq:y_u40}
+    y(t) = 3{,}87\sin(7{,}11\,t) + 3{,}87~[\text{cl}]
+\end{equation}
+
+\subsection*{Sammenligning av resultatene for $u_A = 20$ og $u_A = 40$}
+
+For å tydeliggjøre effekten av økt pumpefrekvens, har vi samlet de
+avleste og beregnede parametrene fra begge måleseriene i
+tabell~\ref{tab:sammenligning_u20_u40}.
+
+\begin{table}[H]
+    \centering
+    \caption{Sammenligning av parametrene ved $u_A = 20$ og
+    $u_A = 40$. Amplituden $U$ på vannstrømmen er tilnærmet uendret,
+    mens vinkelfrekvensen $\omega$ er økt med $54~\%$ og
+    volumamplituden $Y$ er redusert tilsvarende.}
+    \label{tab:sammenligning_u20_u40}
+    \begin{tabular}{lcc}
+        \hline
+        Parameter & $u_A = 20$ & $u_A = 40$ \\
+        \hline
+        Frekvens $f$~[Hz]          & $0{,}74$ & $1{,}13$ \\
+        Periodetid $T_p$~[s]       & $1{,}36$ & $0{,}88$ \\
+        Vinkelfrekvens $\omega$~[rad/s] & $4{,}63$ & $7{,}11$ \\
+        Amplitude $U$~[cl/s]       & $27{,}50$ & $27{,}50$ \\
+        Volumamplitude $Y$~[cl]    & $5{,}97$  & $3{,}87$ \\
+        \hline
+    \end{tabular}
+\end{table}
+
+Resultatene bekrefter sammenhengen $Y = U/\omega$ utledet i
+seksjon~\ref{sec:pumpeballong}: når vinkelfrekvensen øker med en
+faktor $7{,}11/4{,}63 = 1{,}54$ mens $U$ holdes konstant, reduseres
+volumamplituden med samme faktor ($5{,}97/3{,}87 = 1{,}54$). Fysisk
+tolket betyr dette at ballongen ikke rekker å fylles eller tømmes like
+mye per syklus når pumpen kjører raskere. Ballongen virker dermed som
+et \emph{lavpassfilter} overfor vannstrømmen, der høyere inngangsfrekvens
+gir mindre utgangsamplitude selv om inngangsamplituden er uendret.
+
+\subsection*{Avvik mellom måling og analytisk kurve}
+
+I nederste delfigur i figur~\ref{fig:pumpe_u40} ligger det målte
+volumet $\{V_k\}$ litt høyere enn den analytiske kurven $y(t)$. Det
+samme mønsteret ses i øverste delfigur, hvor toppene i $\{q_k\}$
+ligger over den analytiske $u(t)$. Årsaken er at den målte
+vannstrømmen ikke er en perfekt sinus. Toppene i $\{q_k\}$ er spisse
+og bunnene relativt flate, noe som skyldes den mekaniske
+konstruksjonen av den ødelagte stempelpumpen. Spissverdien
+$(\max-\min)/2$ fanger derfor opp de spisseste punktene, mens den
+grunnharmoniske komponenten som beskrives av $u(t) = U\sin(\omega t +
+\pi/2)$ har en litt lavere effektiv amplitude. Ved integrasjon
+forsterkes effekten fordi de spisse toppene bidrar med ekstra areal i
+hver syklus.
+%=============================================================
+\section{Numerisk integrasjon i sanntid}\label{sec:sanntid_vannglass}
+%=============================================================
+ 
+I de foregående seksjonene utførte vi numerisk integrasjon på måleserier
+som allerede var samlet inn. I denne seksjonen implementerte vi
+sanntidsvarianten av trapesintegrasjon for å beregne volumet i et
+vannglass basert på målt vannstrøm fra lyssensoren i sanntid.
+ 
+Lyssensoren ble brukt i kombinasjon med gråskalaprofil~nr.~4 fra
+figur~\ref{fig:lyssensor_grasskala} for å generere vannstrømmen
+$\{q_k\}$. Ved å bevege sensoren manuelt fram og tilbake på profilen
+simulerte vi både påfylling og drikking av vann. Profil~nr.~4 er
+kontinuerlig (i motsetning til profil~nr.~3 som er diskret), og dette
+gjorde at vi kunne tilføre variable mengder vann.
+ 
+Referanseprofilen $\{r_k\}$ er en stegvis kurve som starter på $0$~cl,
+hopper opp til $20$~cl ved $t = 2$~s, og faller tilbake til $0$~cl ved
+$t = 10$~s. Målet var å regulere vannstrømmen manuelt slik at volumet
+$\{V_k\}$ fulgte denne referanseprofilen.
+ 
+I sanntidsløkken beregnes volumet rekursivt med trapesintegrasjon fra
+ligning~\eqref{eq:trapes}, der samplingstiden $T_s$ oppdateres for hvert
+tidsskritt. Sentrale linjer av implementasjonen er vist i
+kode~\ref{kode:sanntid}, og den komplette koden er lagt i vedlegg~C.3.
+ 
+\begin{lstlisting}[caption={Sentrale linjer fra sanntidsimplementasjonen
+av trapesintegrasjon for vannglass-forsøket.}, label={kode:sanntid}]
+q(k) = Lys(k) - Lys(1);
+Ts   = t(k) - t(k-1);
+V(k) = V(k-1) + (Ts/2) * (q(k-1) + q(k));
+r(k) = interp1(tidspunkt, RefVolum, t(k), 'previous', 'extrap');
+\end{lstlisting}
+ 
+Forsøket ble gjennomført én gang for hvert gruppemedlem. Resultatene er
+samlet i figur~\ref{fig:volumstrom}, der øverste delfigur viser
+vannstrømmen $\{q_k\}$ og nederste delfigur viser volumet $\{V_k\}$
+sammen med referanseprofilen $\{r_k\}$.
+ 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Rapport/figurer/Vannglass_fylling(5.3).pdf}
+    \caption{Sammenligning av alle gruppemedlemmers fylling og drikking.
+    Øverste delfigur viser vannstrømmen $\{q_k\}$, og nederste delfigur
+    viser volumet $\{V_k\}$ sammen med referanseprofilen $\{r_k\}$.}
+    \label{fig:volumstrom}
+\end{figure}
+ 
+For å sammenligne ytelsen til de ulike kjøringene benyttet vi
+kostfunksjonen $J$ gitt som
+\begin{equation}\label{eq:kost}
+    J = Q\sum_{k=1}^{N} e_k^2 + R\sum_{k=2}^{N} \Delta q_k^2
+\end{equation}
+hvor $\{e_k\} = \{r_k\} - \{V_k\}$ er avviket mellom referansevolumet
+og det beregnede vannvolumet, og $\{\Delta q_k\} = \{q_k - q_{k-1}\}$
+er endringen i vannstrømmen. Det første leddet straffer store avvik fra
+referansen, mens det andre leddet straffer raske endringer i bevegelsen
+av lyssensoren. Vi satte $Q = 1$ og $R = 1$, og resultatene er
+oppsummert i tabell~\ref{tab:kost}.
+ 
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lc}
+        \hline
+        \textbf{Gruppemedlem} & \textbf{Total kostnad $J$} \\
+        \hline
+        Student 1 & 7603{,}74 \\
+        Student 2 & 7686{,}21 \\
+        Student 3 & 3802{,}86 \\
+        Student 4 & 5065{,}52 \\
+        \hline
+    \end{tabular}
+    \caption{Total kostfunksjon for hvert gruppemedlem. Lavest verdi
+    indikerer best ytelse.}
+    \label{tab:kost}
+\end{table}
+ 
+Av tabell~\ref{tab:kost} ser vi at Student~3 oppnådde den laveste
+verdien av kostfunksjonen, og dermed det beste resultatet. Denne
+kjøringen fulgte referanseprofilen nærmest samtidig som endringene i
+vannstrømmen var relativt jevne. Student~1 og Student~2 har de høyeste
+kostnadsverdiene, noe som tyder på større avvik fra referansen og mer
+ujevne bevegelser. Student~4 oppnådde et mellomliggende resultat.
+ 
+%===========================================================
+%=============================================================
+
+%=============================================================
+\section{Simulering av vannkanne i sanntid}\label{sec:vannkanne}
+%=============================================================
+
+For å få erfaring med sanntids-simulering av differensialligninger og
+relatere dette til numerisk integrasjon, simulerte vi en vannkanne der vi
+kan fylle på og tappe ut vann. For å realisere inn- og utstrømmingen av vann i systemet, benyttet vi to motorer som vist i \ref{fig:motor} som ble brukt til å styre henholdsvis blandebatteriet og tappekranen. Motor A styrte åpningen av blandebatteriet og bestemte dermed innstrømmingen $u(t)$ til vannakannen, mens motor B styrte tappekranen og bestemte utstrømningen $v(t)$. 
+
+Dette muliggjorde sanntidsreguleringen av vannivået i kannen ved kontinuerlig justering av motorene, samtidig som systemet målte og oppdaterte pådragssignalene kontinuerlig. Slik dannet oppsettet grunnlaget for implementasjon og evaluering av den matematiske modellen for vann-nivået.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{Rapport/figurer/motor.jpg}
+    \caption{Oppsett av motor som regulerer inn- og utstrømming av vann i vannkanne.}
+    \label{fig:motor}
+\end{figure}
+
+Den matematiske modellen for vannivået
+$h(t)$~[m] i kannen er gitt som følgende ODE:
+\begin{equation}\label{eq:vannkanne}
+    \frac{dh}{dt} = \frac{1}{A}\Bigl(q_{\max}\cdot u(t)
+    - K_{v,\text{HV2}}^{\text{SI}}\cdot v(t)\sqrt{\rho g\, h(t)}\Bigr),
+    \quad \text{gitt } h(0)
+\end{equation}
+hvor $A$ er tverrsnittsarealet til kannen, $q_{\max}$ er maksimal
+innstrømning, $u(t)\in[0,1]$ er åpningen til blandebatteriet,
+$K_{v,\text{HV2}}^{\text{SI}}$ er en ventilkoeffisient for tappekranen,
+$v(t)\in[0,1]$ er åpningen til tappekranen, $\rho$ er vannets tetthet og
+$g$ er tyngdeakselerasjonen. Ved å benytte Eulers forovermetode
+diskretiseres dette til
+\begin{equation}\label{eq:euler_vann}
+    h_k = h_{k-1} + T_s \cdot f\bigl(h_{k-1},\, u_{k-1},\, v_{k-1}\bigr)
+\end{equation}
+der $f(\cdot)$ er høyre side av ligning~\eqref{eq:vannkanne}.
+
+Pådragssignalene $\{u_k\}$ og $\{v_k\}$ ble generert ved å rotere motorene der
+motorposisjonene ble avlest og skalert til intervallet $[0,1]$. Den
+ønskede nivåreferansen $\{r_k\}$ er en langsom sinus gitt som
+\begin{equation}\label{eq:ref_vann}
+    r_k = -0{,}08\cos(2\pi \cdot 0{,}03\cdot t_k) + 0{,}17~[\text{m}]
+\end{equation}
+med initialverdi $h(0) = 0{,}08$~m, og eksperimentet varte i $60$~sekund.
+
+Hensikten var å styre blandebatteriet og tappekranen slik at
+vannivået $\{h_k\}$ fulgte referansen $\{r_k\}$ best mulig, og
+resultatene ble igjen sammenlignet ved hjelp av en kostfunksjon
+\begin{equation}\label{eq:kost_vann}
+    J = Q\sum_{k=1}^{N} e_k^2
+      + R\sum_{k=2}^{N} \Delta u_k^2
+      + R\sum_{k=2}^{N} \Delta v_k^2
+\end{equation}
+der $\{e_k\} = \{r_k\} - \{h_k\}$ er avviket mellom ønsket og simulert
+vannivå, og $\{\Delta u_k\}$, $\{\Delta v_k\}$ er endringene i de to
+pådragene.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Rapport/figurer/blandebatteriETT.pdf}
+    \caption{Oppsett av motor som regulerer inn- og utstrømming av vann i vannkanne.}
+    \label{fig:motor}
+\end{figure}
+
+
+%Et typisk resultat fra én kjøring er vist i figur~\ref{fig:vannkanne},
+%og kostfunksjonene for alle gruppemedlemmer er sammenlignet i
+%figur~\ref{fig:vannkanne_kost}.
+
+
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.85\textwidth]{figurer/vannkanne_resultat.pdf}
+%     \caption{Typisk resultat fra vannkanne-simuleringen. Øverste rad
+%     viser pådragene $u(t)$ og $v(t)$, midtre rad viser volumstrøm
+%     inn og ut, nederste venstre viser vannivå $h(t)$ mot referanse
+%     $r(t)$, og nederste høyre viser kostfunksjonen $J(t)$.}
+%     \label{fig:vannkanne}
+% \end{figure}
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.75\textwidth]{figurer/vannkanne_kost.pdf}
+%     \caption{Kostfunksjonen $J(t)$ for alle gruppemedlemmer.}
+%     \label{fig:vannkanne_kost}
+% \end{figure}
+
+% TODO: Avkommenter figurene over, sett inn riktige filnavn,
+% og skriv en diskusjon av resultatene: hvem vant, hva var
+% vanskelig, hvordan påvirkes resultatet av å åpne tappekranen
+% for fort vs. for sakte.

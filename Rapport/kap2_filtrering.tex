@@ -1,0 +1,426 @@
+\chapter{Filtrering av tidsserier og simulering av ODE (skrevet av...)}\label{kap:filtrering}
+
+\section{Introduksjon}
+
+I dette prosjektet benyttet vi lavpassfiltrering, høypassfiltrering og
+frekvensspekter til å analysere og separere frekvensinnhold i ulike
+målesignaler. Et termometer og en ødelagt stempelpumpe med
+ballong ble simulert ved bruk av Lego Mindstorms EV3 med lyssensor og
+gråskala-ark, som vist i figur~\ref{fig:oppsett}.
+
+\begin{figure}[H]
+    \centering
+    % FIGUR: Bilde av lyssensor + gråskalaark (kap1.3 fra figurmappen)
+    \includegraphics[width=0.6\textwidth]{FigurerFraProsjektene/Prosjekt01_NumeriskIntegrasjon/kap1.3.png}
+    \caption{{Lego Mindstorms EV3 med lyssensor og gråskala-ark, seksjon 1, brukt til
+    å simulere termometer og ødelagt stempelpumpe med ballong.}}
+    \label{fig:termometeroppsett}
+\end{figure}
+
+
+%=============================================================
+%=============================================================
+\subsection{Tidskonstant til første ordens IIR-filter}\label{sec:tidskonstant}
+%=============================================================
+
+\subsection{Gammeldags termometer, måleserie 1}\label{sec:termo}
+
+I dette delprosjektet modellerte vi et termoelement som et første ordens
+system og estimerte tidskonstanten $\tau$ fra sprangresponsen i målingene
+$\{T_k\}$. Den relative sprangresponsen er gitt som
+\begin{equation}
+    \Delta y(t) = K \cdot \Delta U\left(1 - e^{-t/\tau}\right)
+                = \Delta Y\left(1 - e^{-t/\tau}\right)
+    \label{eq:sprang}
+\end{equation}
+Ved å sette $t=\tau$ inn i ligning~\eqref{eq:sprang} får vi
+\begin{equation}
+    \Delta y(t=\tau) = \Delta Y\left(1 - e^{-1}\right)
+                     = \Delta Y\left(1 - 0{,}37\right)
+                     = 0{,}63\cdot\Delta Y
+    \label{eq:63}
+\end{equation}
+Altså vil systemet nå $63\,\%$ av den stasjonære endringen $\Delta Y$
+etter én tidskonstant $\tau$. Fra målingene leste vi av $T_0=7\,^\circ$C
+og $T_{ss}=57\,^\circ$C, som gir
+\begin{equation}
+    T_\tau = T_0 + 0{,}632\cdot(T_{ss}-T_0)
+           = 7 + 0{,}632\cdot(57-7) = 38{,}6\,^\circ\text{C}
+    \label{eq:T_tau}
+\end{equation}
+Fra figur~\ref{fig:termo_sprang} leste vi av at spranget starter ved
+$t\approx 2{,}90$~s og at $\{T_k\}$ treffer $38{,}6\,^\circ$C ved
+$t\approx 3{,}14$~s, noe som gir
+\begin{equation}
+    \tau = 3{,}14 - 2{,}91 = 0{,}23 \approx 0{,}2~\text{s}
+    \label{eq:tau_est}
+\end{equation}
+For å filtrere målingene benyttet vi funksjonen \texttt{LavpassFilter}
+fra~\cite{kompendium} med den estimerte tidskonstanten $\tau=0{,}2$~s
+og initialverdien $T_0=7\,^\circ$C.Resultatet er vist i figur~\ref{fig:termo_sprang}, og
+kode~\ref{kode:termo} viser implementasjonen.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{FigurerFraProsjektene/Prosjekt02_Filtrering/Serie1_Termometer.pdf}
+    \caption{Sprangresponsen til termometeret. Målingene $\{T_k\}$ er vist
+    med blå punkter, det filtrerte signalet $\{T_{f,k}\}$ med rød kurve
+    ($\tau=0{,}2$~s), og den horisontale grønne linjen markerer
+    $63{,}2\,\%$-nivået på $38{,}6\,^\circ$C.}
+    \label{fig:termo_sprang}
+\end{figure}
+%todo: lefgg x,y verdier på plott for å vise 63%
+
+\begin{lstlisting}[caption={Filtrering av $\{T_k\}$ med
+\texttt{LavpassFilter}. Den komplette koden er vist i vedlegg~X.},
+label={kode:termo}]
+T0  = 7;     % starttemperatur [°C]
+Tss = 57;    % sluttverdi [°C]
+tau = 0.2;   % tidskonstant [s]
+Tf = LavpassFilter(T, Ts, tau, T0);
+T_tau = T0 + 0.632*(Tss - T0);
+\end{lstlisting}
+%=============================================================
+\section{Ødelagt stempelpumpe, måleserie 6}\label{sec:pumpe}
+
+I denne måleserien studeres vannstrømmen $\{q_k\}$ gjennom en 
+ødelagt stempelpumpe hvor luftbobler introduseres i systemet 
+som vist i figur~\ref{fig:pummpe}. Pumpens defekte 
+tilbakeslagsventil fører til at væske trekkes inn og ut av 
+et volum, noe som gir opphav til et tilnærmet sinusformet 
+signal. Samtidig introduserer luftboblene høyfrekvente 
+variasjoner i målesignalet.
+
+For å skille disse komponentene analyseres signalet både i 
+tids- og frekvensdomenet. Et lavpassfilter benyttes for å 
+estimere den underliggende vannstrømmen ved å dempe de 
+høyfrekvente komponentene, mens et høypassfilter fremhever 
+variasjonene knyttet til luftboblene. Lavpassfilteret 
+implementeres rekursivt som
+\begin{equation}
+    q_{f,k} = (1-\alpha)\,q_{f,k-1} + \alpha\,q_k
+    \label{eq:iir_lavpass}
+\end{equation}
+der $\{q_{f,k}\}$ er det filtrerte signalet [cl/s], $\{q_k\}$ 
+er råsignalet [cl/s], og filterparameteren 
+$\alpha = 1 - e^{-T_s/\tau}$ bestemmer graden av filtrering 
+ut fra samplingstiden $T_s$ og tidskonstanten $\tau$. 
+Høypasskomponenten $\{q_{hf,k}\}$ fremkommer som differansen 
+mellom råsignalet og det lavpassfiltrerte signalet,
+\begin{equation}
+    q_{hf,k} = q_k - q_{f,k}
+    \label{eq:iir_hoypass}
+\end{equation}
+Frekvensinnholdet i signalet benyttes til å identifisere 
+relevante frekvensområder for henholdsvis sinuskomponenten 
+og de høyfrekvente bidragene, slik at en hensiktsmessig 
+knekkfrekvens $f_c$ kan velges for filtreringen.
+
+\subsection{Lavpassfiltrering}\label{sec:lavpass_filt}
+
+Råsignalet $\{q_k\}$ ble først vasket ved å trekke fra gjennomsnittet 
+slik at signalet svingte rundt null. Dretter ble funksjonen 
+\verb|LavpassFilter| benyttet. Frekvensspekteret viste at 
+sinuskomponenten lå ved $f \approx 0{,}80$~Hz, mens støyen 
+dominerte ved  betydelig høyere frekvenser. På bakgrunn av dette ble 
+knekkfrekvensen satt til $f_c = 3$~Hz, slik at sinuskomponenten bevares samtidig som høykfrekvent støy dempes. Dette ga tidskonstanten
+\begin{equation}
+    \tau = \frac{1}{2\pi f_c} = \frac{1}{2\pi \cdot 3} 
+    \approx 0{,}053~\text{s.}
+    \label{eq:tau_pumpe}
+\end{equation}
+
+Det filtrerte signalet $\{q_{f,k}\}$ fulgte sinuskomponenten 
+med amplitude $\approx 12{,}4$~cl/s, samtidig som høyfrekvent støy ble effektivt dempet.
+Det dominerende toppunktet i frekvensspekteret lå ved 
+$f \approx 0{,}80$~Hz med spektral amplitude $\approx 10{,}5$, 
+i samsvar med vannstrømmens sinusformede variajson. 
+
+\subsection*{Verifisering}
+
+For å verifisere resultatet ble filterets amplitudeforsterkning 
+ved sinusfrekvensen beregnet. For et første ordens lavpassfilter 
+er amplitudeforsterkningen gitt som
+\begin{equation}
+    A(f) = \frac{1}{\sqrt{1 + (2\pi f \tau)^2}}
+    \label{eq:lavpass_amp}
+\end{equation}
+Med $f \approx 0{,}80$~Hz og $\tau \approx 0{,}053$~s ga dette
+\begin{equation}
+    A(0{,}80) = \frac{1}{\sqrt{1 + (2\pi \cdot 0{,}80 
+    \cdot 0{,}053)^2}} \approx 0{,}966
+    \label{eq:lavpass_amp_verdi}
+\end{equation}
+Den forventede amplituden til det filtrerte signalet ble dermed
+\begin{equation}
+    Y_{\text{forventet}} = A \cdot U = 0{,}966 \times 14{,}81 
+    \approx 14{,}3~\text{cl/s}
+    \label{eq:lavpass_forventet}
+\end{equation}
+Den avleste amplituden fra den øverste figurn i figur hvordan ser jeg \ref{fig:pumpe_lav} var $Y_{\text{avlest}} 
+\approx 12{,}45$~cl/s. Avviket på $\approx 2$~cl/s skyldtes 
+at råsignalets avleste amplitude $U \approx 14{,}81$~cl/s 
+inkluderte bidrag fra høyfrekvent støy, noe som ga en noe 
+høyere tilsynelatende amplitude enn den faktiske 
+sinuskomponenten. Verifiseringen bekreftet likevel at 
+lavpassfilteret dempet amplituden i samsvar med teorien.
+
+Toppunktene i frekvensområdet $10$--$15$~Hz skyldtes målemetoden. 
+Ettersom lasersensoren registrerte én puls per hvit linje per 
+omdreining, ble pulsfrekvensen bestemt av rotasjonshastigheten 
+multiplisert med antall linjer. Skiven roterte med 
+$f_{\text{rot}} \approx 0{,}796$~Hz, noe som ga en forventet 
+linjfrekvens på
+\begin{equation}
+    f_{\text{linjer}} = 16 \times f_{\text{rot}} = 
+    16 \times 0{,}796 \approx 12{,}7~\text{Hz.}
+    \label{eq:linje_freq}
+\end{equation}
+Støyen var derfor ikke tilfeldig, men en deterministisk 
+forstyrrelse forårsaket av den fysiske strukturen på måleskiven, 
+som stemte godt overens med de observerte toppunktene i spekteret.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{FigurerFraProsjektene/Prosjekt02_Filtrering/iir_lavpass.pdf}
+    \caption{Lavpassfiltrering av vannstrømmen $\{q_k\}$ med 
+    $f_c = 3$~Hz og $\tau \approx 0{,}053$~s. Øverste delfigur 
+    viser råsignalet og det filtrerte signalet $\{q_{f,k}\}$. 
+    Nederste delfigur viser frekvensspekteret hvor den grønne 
+    stiplede linjen markerer knekkfrekvensen. Toppunktene i 
+    frekvensområdet $10$--$15$~Hz skyldtes lasersensorens avlesning 
+    av 16 hvite linjer på den roterende måleskiven, med en beregnet 
+    linjfrekvens på $f_{\text{linjer}} \approx 12{,}7$~Hz.}
+    \label{fig:pumpe_lav}
+\end{figure}
+
+\subsection{Høypassfiltrering}\label{sec:hoypass_filt}
+
+Funksjonen \verb|HoypassFilter| ble benyttet for å fremheve 
+støykomponenten fra luftboblene. Knekkfrekvensen ble satt til 
+$f_c = 9$~Hz, noe som ga tidskonstanten
+\begin{equation}
+    \tau = \frac{1}{2\pi f_c} = \frac{1}{2\pi \cdot 9} 
+    \approx 0{,}018~\text{s.}
+    \label{eq:tau_hoy}
+\end{equation}
+Knekkfrekvensen ble plassert mellom sinuskomponenten ved 
+$f \approx 0{,}80$~Hz og linjestøyen ved $f \approx 12{,}7$~Hz, 
+slik at sinussignalet ble dempet mens støyen fra luftboblene 
+ble beholdt.
+
+Det høypassfiltrerte signalet $\{q_{hf,k}\}$ hadde en amplitude 
+$\approx 2{,}6$~cl/s og inneholdt kun de høyfrekvente svingningene 
+fra luftboblene. Fra frekvensspekteret bekreftes det at 
+frekvensinnholdet under $9$~Hz ble fjernet. Det filtrerte signalet 
+hadde en uregelmessig karakter, typisk for tilfeldige luftbobler 
+som passerte gjennom systemet. Resultatet er vist i 
+figur~\ref{fig:pumpe_hoy}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{FigurerFraProsjektene/Prosjekt02_Filtrering/iir_hoypass.pdf}
+    \caption{Høypassfiltrering av vannstrømmen $\{q_k\}$ med 
+    $f_c = 9$~Hz og $\tau \approx 0{,}018$~s. Øverste delfigur 
+    viser råsignalet og det høypassfiltrerte signalet 
+    $\{q_{hf,k}\}$. Nederste delfigur viser frekvensspekteret 
+    hvor den grønne stiplede linjen markerer knekkfrekvensen.}
+    \label{fig:pumpe_hoy}
+\end{figure}
+
+\begin{lstlisting}[caption={Vasking, lav- og høypassfiltrering av 
+$\{q_k\}$. Den komplette koden er vist i vedlegg~X.},
+label={kode:pumpe6}]
+% Vasking av signalet
+q  = q - q0;   % justerer slik at signalet svinger rundt 0
+
+% Lavpassfiltrering
+fc_lav  = 3;
+tau_lav = 1/(2*pi*fc_lav);
+qf_lav  = LavpassFilter(q, Ts, tau_lav, 0);
+
+% Høypassfiltrering
+fc_hoy  = 9;
+tau_hoy = 1/(2*pi*fc_hoy);
+qf_hoy  = HoypassFilter(q, Ts, tau_hoy, 0);
+\end{lstlisting}
+
+%=============================================================
+\section{Filtrering av intensitetsprofil i bilde}
+\label{sec:lena}
+
+Kantdeteksjonen utført i kapittel~\ref{kap:derivasjon} bygget på 
+numerisk derivasjon av en intensitetsprofil. Siden derivasjon 
+forsterker høyfrekvent støy, måtte intensitetsprofilen 
+lavpassfiltreres før derivasjonen. Hensikten med dette prosjektet 
+var å finne en egnet tidskonstant $\tau$ og sammenligne ett 
+første ordens lavpassfilter med tre første ordens lavpassfiltre 
+i serie.
+
+Intensitetsprofilen $\{u_k\}$ ble hentet fra måleserie~2, der 
+lyssensoren ble ført i konstant hastighet over pixelstripen fra 
+gråtonebildet av Lena. Profilen besto av $N = 2516$ piksler 
+med gråtoneverdier i området $7$--$51$. Siden samplingstiden 
+tilsvarte én piksel, ble $T_s = 1$ benyttet i filtreringskoden.
+
+Frekvensspekteret til $\{u_k\}$ ga ikke noen tydelig frekvensgrense 
+mellom nyttig informasjon og støy, slik kompendiet kapittel~10.2.3 
+påpeker for denne typen signal. Tidskonstanten ble derfor valgt 
+empirisk til $\tau = 24$~piksler, som ga den beste avveiningen 
+mellom tilstrekkelig støydemping og bevaring av kantskarphet. 
+Lavere verdier ga for lite filtrering, mens høyere verdier 
+utvisket kantene og økte etterslepet.
+
+To alternativer ble sammenlignet:
+\begin{itemize}
+    \item Alternativ~1: ett første ordens lavpassfilter med 
+    $\tau = 24$~piksler, som ga det filtrerte signalet 
+    $\{u_{f,k}\}$.
+    \item Alternativ~2: tre første ordens lavpassfiltre i serie 
+    med $\tau/3 = 8$~piksler hver, som til sammen ga en tredje 
+    ordens filtrering med samme samlede tidskonstant. Det 
+    endelige filtrerte signalet kalles $\{u_{3f,k}\}$.
+\end{itemize}
+
+Kodeutdraget er vist i kode~\ref{kode:lena}, og resultatene 
+er vist i figurene~\ref{fig:lena_full} og~\ref{fig:lena_zoom}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{FigurerFraProsjektene/Prosjekt02_Filtrering/lena_filter.pdf}
+    \caption{Hele intensitetsprofilen $\{u_k\}$ med $\tau = 24$~piksler. 
+    Råsignalet er vist i blått, ett lavpassfilter $\{u_{f,k}\}$ 
+    i rødt, og tre filtre i serie $\{u_{3f,k}\}$ i grønt.}
+    \label{fig:lena_full}
+\end{figure}
+
+Fra figur~\ref{fig:lena_full} fulgte begge filtrene de store 
+endringene i intensitetsprofilen godt og dempet den høyfrekvente 
+støyen. Figur~\ref{fig:lena_zoom} viser en forstørrelse av den 
+første kanten i pikselområdet $200$--$700$. Begge filtrene nådde 
+sitt minimum ved piksel $\approx 567$--$571$ med verdi 
+$\approx 7{,}1$. Etterslepet var tilnærmet likt for begge 
+alternativene siden den samlede tidskonstanten $\tau = 24$~piksler 
+var identisk. Som vist i kompendiet kapittel~10.5.2 tilsvarer 
+seriekopling av flere første ordens filtre tilnærmet et høyere 
+ordens filter med samme knekkfrekvens. Et høyere ordens filter 
+har en mer symmetrisk impulsrespons, noe som ga en skarpere 
+og mer S-formet overgang i $\{u_{3f,k}\}$ sammenlignet med den 
+eksponentielle overgangen i $\{u_{f,k}\}$. En skarpere overgang 
+gir et tydeligere utslag i den deriverte, og tre filtre i serie 
+ble derfor valgt for kantdeteksjonen i 
+kapittel~\ref{kap:derivasjon}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{FigurerFraProsjektene/Prosjekt02_Filtrering/lena_filter_zoom.pdf}
+    \caption{Forstørrelse av den første kanten i pikselområdet 
+    $200$--$700$. Begge filtrene nådde minimum ved 
+    piksel $\approx 567$--$571$ med verdi $\approx 7{,}1$. 
+    Til tross for tilnærmet likt etterslep ga tre filtre i serie 
+    $\{u_{3f,k}\}$ en skarpere og mer S-formet overgang enn ett 
+    filter $\{u_{f,k}\}$.}
+    \label{fig:lena_zoom}
+\end{figure}
+
+\begin{lstlisting}[caption={Filtrering av $\{u_k\}$ med ett og 
+tre \texttt{LavpassFilter} i serie, $\tau = 24$~piksler. 
+Den komplette koden er vist i vedlegg~X.},
+label={kode:lena}]
+Ts  = 1;        % en piksel per sample
+u0  = u(1);     % initialverdi
+tau = 24;       % piksler
+
+% Alternativ 1: ett filter
+uf1  = LavpassFilter(u, Ts, tau, u0);
+
+% Alternativ 2: tre filtre i serie
+uf2a = LavpassFilter(u,    Ts, tau/3, u0);
+uf2b = LavpassFilter(uf2a, Ts, tau/3, uf2a(1));
+uf2c = LavpassFilter(uf2b, Ts, tau/3, uf2b(1));
+\end{lstlisting}
+
+%=============================================================
+\section{Simulering av kjøkkenvekt i sanntid}\label{sec:kjokken}
+%=============================================================
+
+
+For å studere hvordan et lavpassfilter oppfører seg når inngangssignalet
+er en rampe, simulerte vi oppveiing av sukker på en kjøkkenvekt.
+Scenarioet er at vi heller sukker i et rolig tempo oppi en skål som står
+på en kjøkkenvekt, og vekten er på forhånd tarert (nullstilt). En
+illustrasjon av oppsettet er vist i figur~\ref{fig:kjokken_oppsett}. Vi
+benyttet lyssensoren og gråskalaprofil~nr.~4 til å generere
+massestrømmen $\{w_{\text{inn},k}\}$~[g/s] i sanntid, der den første
+gråskalaverdien tilsvarer null påfylling ($w_{\text{inn}}=0$~g/s).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{Rapport/figurer/Kjokken_oppsett.png}
+    \caption{Oppsettet for kjøkkenvekt-simuleringen: sukker helles oppi
+    en skål på en vekt, og displayet viser den filtrerte massen $m_f(t)$.
+    Figuren er hentet fra prosjektbeskrivelsen.}
+    \label{fig:kjokken_oppsett}
+\end{figure}
+
+Matematisk er massen av sukkeret i skålen beskrevet av
+differensialligningen
+\begin{equation}\label{eq:kjokken}
+    \dot{m}(t) = w_{\text{inn}}(t)
+\end{equation}
+hvor $\dot{m}(t)$ er den tidsderiverte av massen og $w_{\text{inn}}(t)$ er
+massestrømmen inn. For å løse denne numerisk i sanntid benyttet vi Eulers
+forovermetode, som gir oppdateringsligningen
+\begin{equation}\label{eq:euler_kjokken}
+    m_k = m_{k-1} + T_s \cdot w_{\text{inn},k-1}
+\end{equation}
+I tillegg implementerte vi et lavpassfilter med tidskonstant $\tau=2$~s
+for å beregne den filtrerte vekten $\{m_{f,k}\}$, som tilsvarer verdien
+som vises i displayet på kjøkkenvekten. Grunnen til at vekten filtrerer
+er at den ellers ville vist ustabile verdier under selve påfyllingen.
+Filteret gjør at displayverdien henger noe etter den faktiske massen ---
+etterslepet er en direkte konsekvens av tidskonstanten $\tau$.
+
+Under eksperimentet hadde vi $10$~sekunder på å fylle opp $200$~g sukker,
+og vi hadde kun tilgang til den filtrerte verdien $\{m_{f,k}\}$ i
+displayet --- ikke den faktiske massen $\{m_k\}$. Utfordringen var å
+stoppe påfyllingen i tide, siden displayverdien henger etter den faktiske
+massen. Kodeutdraget under viser sanntids-implementasjonen, og resultatet
+fra hvert gruppemedlems kjøring er sammenlignet i
+figur~\ref{fig:kjokken_resultat}.
+
+\begin{lstlisting}[caption={Sanntids-implementasjon av kjøkkenvekt med
+Eulers forovermetode og lavpassfilter. Den komplette koden er vist i
+vedlegg~X.}, label={kode:kjokken}]
+% Sanntidsløkke (k >= 2)
+Ts         = t(k) - t(k-1);
+w_inn(k)   = (Lys(1) - Lys(k)) * skaler;
+w_inn(k)   = max(w_inn(k), 0);
+m_dot(k-1) = w_inn(k-1);
+m(k)       = m(k-1) + Ts * m_dot(k-1);
+alfa       = Ts / (tau + Ts);
+m_f(k)     = m_f(k-1) + alfa * (m(k) - m_f(k-1));
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{Rapport/figurer/Sukkerpåfyll.pdf}
+    \caption{Resultat fra kjøkkenvekt-simuleringen for alle
+    gruppemedlemmer. Øverste delfigur viser påfyllingsprofilen
+    $\{w_{\text{inn},k}\}$, midtre delfigur viser faktisk masse
+    $\{m_k\}$, og nederste delfigur viser den filtrerte massen
+    $\{m_{f,k}\}$ som ble vist i displayet.}
+    \label{fig:kjokken_resultat}
+\end{figure}
+
+Av figur~\ref{fig:kjokken_resultat} ser vi at den filtrerte massen
+$\{m_{f,k}\}$ henger tydelig etter den faktiske massen $\{m_k\}$ under
+selve påfyllingen. Ved $t=10$~s viste displayet mellom $165$ og $185$~g,
+mens den faktiske massen allerede var mellom $235$ og $250$~g --- en
+forskjell på omtrent $65$--$70$~g. Ingen av gruppemedlemmene nådde
+$200$~g på displayet innen fristen. Etter at påfyllingen stopper (rampen
+flater ut) konvergerer displayverdien gradvis mot den faktiske massen,
+med en tidskonstant på nettopp $\tau=2$~s. Dette illustrerer at et
+lavpassfilter innfører et etterslep som er proporsjonalt med $\tau$, og
+at man ved rampe-inngang systematisk underestimerer den faktiske verdien
+så lenge rampen pågår.
